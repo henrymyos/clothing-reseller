@@ -258,8 +258,8 @@ function OrdersImport({ store, onChange }: { store: SalesStore | null; onChange:
           <p className="text-xs text-muted">{store ? `${store.sales.length} orders · ${store.fileName}` : "A CSV of your Depop sales — sizes, brands and full titles. Also used to price new listings."}</p>
         </div>
         <div className="flex shrink-0 gap-2">
-          {store && <button type="button" onClick={() => { onChange(null); setMsg({ text: "Depop orders removed from this device." }); }} className="rounded-lg px-2 py-1.5 text-xs text-muted hover:text-cherry">Remove</button>}
-          <button type="button" onClick={() => ref.current?.click()} className="rounded-lg border border-line-strong px-3 py-1.5 text-xs font-semibold hover:bg-blush">{store ? "Update" : "Import"}</button>
+          {store && <button type="button" onClick={() => { onChange(null); setMsg({ text: "Depop orders removed from this device." }); }} className="min-h-11 rounded-lg px-2 py-1.5 text-xs text-muted hover:text-cherry">Remove</button>}
+          <button type="button" onClick={() => ref.current?.click()} className="min-h-11 rounded-lg border border-line-strong px-3 py-1.5 text-xs font-semibold hover:bg-blush">{store ? "Update" : "Import"}</button>
         </div>
       </div>
       {msg && <p className={`mt-2 text-xs ${msg.bad ? "text-cherry" : "text-sage"}`}>{msg.text}</p>}
@@ -316,11 +316,11 @@ function ImportCard({ store, onChange }: { store: InventoryStore | null; onChang
         </div>
         <div className="flex shrink-0 gap-2">
           {store?.sheetUrl && (
-            <button type="button" disabled={busy} onClick={() => void fromLink(store.sheetUrl!)} className="rounded-lg bg-cherry px-3 py-1.5 text-xs font-semibold text-on-cherry shadow-sm shadow-cherry/30 hover:bg-cherry-dark disabled:opacity-50">
+            <button type="button" disabled={busy} onClick={() => void fromLink(store.sheetUrl!)} className="min-h-11 rounded-lg bg-cherry px-3 py-1.5 text-xs font-semibold text-on-cherry shadow-sm shadow-cherry/30 hover:bg-cherry-dark disabled:opacity-50">
               {busy ? "Refreshing…" : "Refresh"}
             </button>
           )}
-          <button type="button" onClick={() => setOpen((o) => !o)} className="rounded-lg border border-line-strong px-3 py-1.5 text-xs font-semibold hover:bg-blush">{store ? "Update" : "Import"}</button>
+          <button type="button" onClick={() => setOpen((o) => !o)} className="min-h-11 rounded-lg border border-line-strong px-3 py-1.5 text-xs font-semibold hover:bg-blush">{store ? "Update" : "Import"}</button>
         </div>
       </div>
       {open && (
