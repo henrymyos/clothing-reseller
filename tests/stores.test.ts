@@ -1,0 +1,75 @@
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import { INVENTORY_KEY, readInventory, saveInventory, readShopSettings, saveShopSettings } from "@/lib/inventoryStore";
+import { SALES_KEY, readSales, saveSales } from "@/lib/salesStore";
+import { DEFAULT_SETTINGS } from "@/lib/inventory";
+
+// Her inventory and sales live only in localStorage: a bad read must never throw
+// (that would blank the page), and a round trip must keep what she imported.
+let store: Map<string, string>;
+beforeEach(() => {
+  store = new Map();
+  vi.stubGlobal("localStorage", {
+    getItem: (k: string) => store.get(k) ?? null,
+    setItem: (k: string, v: string) => void store.set(k, v),
+    removeItem: (k: string) => void store.delete(k),
+  });
+});
+afterEach(() => vi.unstubAllGlobals());
+
+describe("inventory store", () => {
+  it("round-trips a save and clears on null", () => {
+    saveInventory({ items: [{ name: "Gap hoodie", cost: 4 } as never], source: "sheet", sheetUrl: "https://x.test", importedAt: 5 });
+    const v = readInventory()!;
+    expect(v.items[0]).toMatchObject({ name: "Gap hoodie", cost: 4 });
+    expect(v).toMatchObject({ source: "sheet", sheetUrl: "https://x.test", importedAt: 5 });
+    saveInventory(null);
+    expect(store.has(INVENTORY_KEY)).toBe(false);
+    expect(readInventory()).toBeNull();
+  });
+  it("returns null for corrupt or wrong-shaped data instead of throwing", () => {
+    store.set(INVENTORY_KEY, "{not json");
+    expect(readInventory()).toBeNull();
+    store.set(INVENTORY_KEY, JSON.stringify({ items: "nope" }));
+    expect(readInventory()).toBeNull();
+  });
+  it("cleans stored rows and coerces fields", () => {
+    store.set(INVENTORY_KEY, JSON.stringify({ items: [{ name: "Tee" }, { name: "" }, null], sheetUrl: 3, importedAt: "x" }));
+    const v = readInventory()!;
+    expect(v.items.map((i) => i.name)).toEqual(["Tee"]);
+    expect(v).toMatchObject({ source: "", sheetUrl: undefined, importedAt: 0 });
+  });
+  it("survives storage that throws", () => {
+    vi.stubGlobal("localStorage", { getItem: () => { throw new Error("blocked"); }, setItem: () => { throw new Error("full"); }, removeItem: () => {} });
+    expect(readInventory()).toBeNull();
+    expect(() => saveInventory({ items: [], source: "", importedAt: 0 })).not.toThrow();
+    expect(readShopSettings()).toEqual({ assumeBoosted: DEFAULT_SETTINGS.assumeBoosted, staleDays: DEFAULT_SETTINGS.staleDays });
+  });
+});
+
+describe("shop settings", () => {
+  it("defaults, round-trips, and rejects bad values", () => {
+    expect(readShopSettings()).toEqual({ assumeBoosted: DEFAULT_SETTINGS.assumeBoosted, staleDays: DEFAULT_SETTINGS.staleDays });
+    saveShopSettings({ assumeBoosted: false, staleDays: 14 });
+    expect(readShopSettings()).toEqual({ assumeBoosted: false, staleDays: 14 });
+    saveShopSettings({ assumeBoosted: "yes" as never, staleDays: -3 });
+    expect(readShopSettings()).toEqual({ assumeBoosted: DEFAULT_SETTINGS.assumeBoosted, staleDays: DEFAULT_SETTINGS.staleDays });
+  });
+});
+
+describe("sales store", () => {
+  it("round-trips, drops invalid rows, and clears on null", () => {
+    saveSales({ sales: [{ title: "Levi's 501", price: 32, brand: "Levi's", category: "", size: "", date: "" }, { title: "free", price: 0 } as never], fileName: "s.csv", importedAt: 9 });
+    const v = readSales()!;
+    expect(v.sales.map((s) => s.title)).toEqual(["Levi's 501"]);
+    expect(v).toMatchObject({ fileName: "s.csv", importedAt: 9 });
+    saveSales(null);
+    expect(store.has(SALES_KEY)).toBe(false);
+    expect(readSales()).toBeNull();
+  });
+  it("returns null for corrupt data", () => {
+    store.set(SALES_KEY, "]");
+    expect(readSales()).toBeNull();
+    store.set(SALES_KEY, JSON.stringify({ sales: {} }));
+    expect(readSales()).toBeNull();
+  });
+});
