@@ -77,3 +77,9 @@ body {
 ::selection {
   background: var(--blush-strong);
 }
+
+/* iOS Safari zooms the page when a focused field is under 16 px; the 14/12 px
+   fields stay that size on wider screens. Unlayered, so it beats the utilities. */
+@media (max-width: 639px) {
+  :is(input, textarea, select):is(.text-sm, .text-xs) { font-size: 16px; }
+}
