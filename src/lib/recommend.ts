@@ -136,18 +136,19 @@ export function recommend(r: Report, sales: Sale[] = [], today: string, s: Setti
   return out;
 }
 
+const SIZE_WORDS: Record<string, string> = { XSMALL: "XS", SMALL: "S", MEDIUM: "M", LARGE: "L", XLARGE: "XL", XXLARGE: "XXL" };
+
 // "Men's M" / "M" / "Medium" → "M"; waist sizes and kids' sizes are left as-is.
 export function normSize(raw: string): string {
   const t = (raw || "").trim().toUpperCase();
   if (!t) return "";
   // Look at whole words only, so the S in "MEN'S" isn't read as a size.
   const bare = t.replace(/\b(MEN|WOMEN|KIDS|US|UK)'?S?\b/g, " ").trim();
-  const word = bare.split(/[\s,/()]+/).filter(Boolean).reverse()
+  // "Extra Large" / "X-Large" → "XLARGE", so spelled-out sizes land in the same bucket as "XL".
+  const word = bare.replace(/\bEXTRA[\s-]+/g, "X").replace(/\b(X+)-(?=SMALL|LARGE)/g, "$1")
+    .split(/[\s,/()]+/).filter(Boolean).reverse().map((w) => SIZE_WORDS[w] ?? w)
     .find((w) => /^(XXXS|XXS|XS|S|M|L|XL|XXL|XXXL|[2-5]XL)$/.test(w));
   if (word) return word;
-  if (/^SMALL$/.test(t)) return "S";
-  if (/^MEDIUM$/.test(t)) return "M";
-  if (/^LARGE$/.test(t)) return "L";
   return (bare || t).slice(0, 8);
 }
 

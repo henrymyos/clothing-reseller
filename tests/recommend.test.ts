@@ -52,5 +52,10 @@ describe("recommendations", () => {
     expect(normSize('36"')).toBe('36"');
     expect(normSize("Women's S")).toBe("S");
     expect(normSize("US 8")).toBe("8");
+    expect(normSize("Men's Medium")).toBe("M");
+    expect(normSize("Women's Small")).toBe("S");
+    expect(normSize("X-Large")).toBe("XL");
+    expect(normSize("Men's Extra Large")).toBe("XL");
+    expect(normSize("xx-large")).toBe("XXL");
   });
 });
