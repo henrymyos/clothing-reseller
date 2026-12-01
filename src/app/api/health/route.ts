@@ -1,8 +1,9 @@
 import { generateText } from "ai";
-import { NextResponse } from "next/server";
+import { NextResponse, type NextRequest } from "next/server";
 import { directGeminiEnabled, isDirectModel, withModelFallback } from "@/lib/model";
 import { exaSearchDepop, parseDepopResult } from "@/lib/comps";
 import { summarizeHealth, type Check } from "@/lib/health";
+import { clientIp, rateLimited } from "@/lib/rateLimit";
 
 // End-to-end check for the uptime monitor: can the app still (1) get an answer
 // from an AI model (direct Gemini first if the Google key is set, else the gateway),
@@ -49,7 +50,12 @@ async function checkDepopSearch(): Promise<{ exa: Check; depop: Check }> {
   }
 }
 
-export async function GET() {
+export async function GET(req: NextRequest) {
+  // Each uncached hit spends an AI call and an Exa search, and a query string skips
+  // the CDN cache, so cap it per IP; the monitor checks about twice a day.
+  if (rateLimited(`health:${clientIp(req.headers)}`, 20, 60 * 60 * 1000)) {
+    return NextResponse.json({ error: "Too many health checks. Try again later." }, { status: 429, headers: { "cache-control": "no-store" } });
+  }
   const [ai, search] = await Promise.all([checkAi(), checkDepopSearch()]);
   const checks = { ai, ...search };
   const { ok, degraded, status, cacheControl } = summarizeHealth(checks);
