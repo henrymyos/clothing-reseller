@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { stubExaFetch } from "./helpers/exaFetch";
+import { NextRequest } from "next/server";
 import { summarizeHealth } from "@/lib/health";
 
 // No real AI or Exa calls: both are mocked. Exa fails the way it does when credits run out.
@@ -7,6 +8,8 @@ const exaSearch = vi.fn();
 const generateText = vi.fn();
 stubExaFetch(exaSearch);
 vi.mock("ai", async (orig) => ({ ...(await orig<typeof import("ai")>()), generateText }));
+
+const req = (ip: string) => new NextRequest("https://x.test/api/health", { headers: { "x-forwarded-for": ip } });
 
 const up = { ok: true, detail: "fine" };
 const down = { ok: false, detail: "broken" };
@@ -45,7 +48,7 @@ describe("GET /api/health", () => {
     generateText.mockResolvedValue({ text: "OK" });
     exaSearch.mockRejectedValue(new Error("You have exceeded your credits limit"));
     const { GET } = await import("@/app/api/health/route");
-    const res = await GET();
+    const res = await GET(req("10.0.0.1"));
     const body = await res.json();
     expect(res.status).toBe(200);
     expect(body).toMatchObject({ ok: true, degraded: ["exa"] });
@@ -57,8 +60,20 @@ describe("GET /api/health", () => {
     generateText.mockRejectedValue(new Error("Model not found"));
     exaSearch.mockRejectedValue(new Error("You have exceeded your credits limit"));
     const { GET } = await import("@/app/api/health/route");
-    const res = await GET();
+    const res = await GET(req("10.0.0.2"));
     expect(res.status).toBe(503);
     expect(await res.json()).toMatchObject({ ok: false });
+  });
+
+  it("answers 429 without calling the AI or Exa after 20 checks an hour from one IP", async () => {
+    generateText.mockResolvedValue({ text: "OK" });
+    exaSearch.mockResolvedValue([]);
+    const { GET } = await import("@/app/api/health/route");
+    for (let i = 0; i < 20; i++) expect((await GET(req("10.0.0.3"))).status).not.toBe(429);
+    generateText.mockClear();
+    const res = await GET(req("10.0.0.3"));
+    expect(res.status).toBe(429);
+    expect(generateText).not.toHaveBeenCalled();
+    expect((await GET(req("10.0.0.4"))).status).not.toBe(429);
   });
 });
