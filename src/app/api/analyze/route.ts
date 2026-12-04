@@ -58,7 +58,7 @@ export async function POST(req: NextRequest) {
         maxRetries: 0,
         schema: analysisSchema,
         repairText: trimAnalysisArrays,
-        system: SYSTEM_PROMPT,
+        instructions: SYSTEM_PROMPT,
         temperature: 0.2,
         messages: [
           {
@@ -138,7 +138,7 @@ ${comps.listings.map((l) => `- [${l.similarity}] ${l.brand} "${l.title}" size ${
             maxRetries: 0,
             temperature: 0, // the same item should get the same price run to run
             schema: pricingSchema,
-            system: hasMine
+            instructions: hasMine
               ? "You price secondhand clothing for one Depop seller. Her own past sold prices are real outcomes for her shop and audience — trust them most. Other Depop listings are asking prices that run above sold prices, so price a little under their median. Adjust for this item's condition and size, and weight closer matches more."
               : "You price secondhand clothing for a Depop seller. You're given Depop listings already checked to be close matches; they are asking prices that run above what items sell for, so price a little under their median. Adjust for this item's condition and size, and weight closer matches more.",
             prompt: `Item: ${analysis.headline} — ${analysis.brand} ${analysis.itemType}, condition ${analysis.condition}, size ${analysis.size}${
