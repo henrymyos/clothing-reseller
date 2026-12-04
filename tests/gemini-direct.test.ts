@@ -58,7 +58,7 @@ const analyze = (onModel?: (id: string) => void) =>
     return generateObject({
       model, abortSignal, maxRetries: 0, schema: analysisSchema, experimental_repairText: trimAnalysisArrays,
       system: "You list secondhand clothing on Depop.", temperature: 0.2,
-      messages: [{ role: "user", content: [{ type: "text", text: "Here is 1 photo of one item." }, { type: "image", image: PHOTO }] }],
+      messages: [{ role: "user", content: [{ type: "text", text: "Here is 1 photo of one item." }, { type: "file", data: PHOTO, mediaType: "image" }] }],
     });
   }, { onModel });
 

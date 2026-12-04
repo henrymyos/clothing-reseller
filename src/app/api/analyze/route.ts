@@ -72,7 +72,7 @@ export async function POST(req: NextRequest) {
                     : ""
                 }`,
               },
-              ...images.map((image) => ({ type: "image" as const, image })),
+              ...images.map((data) => ({ type: "file" as const, data, mediaType: "image" })),
             ],
           },
         ],
