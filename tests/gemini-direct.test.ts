@@ -57,7 +57,7 @@ const analyze = (onModel?: (id: string) => void) =>
     if (!id.startsWith("google-direct/")) return { object: { ...ANALYSIS, headline: `gateway ${id}` } };
     return generateObject({
       model, abortSignal, maxRetries: 0, schema: analysisSchema, repairText: trimAnalysisArrays,
-      system: "You list secondhand clothing on Depop.", temperature: 0.2,
+      instructions: "You list secondhand clothing on Depop.", temperature: 0.2,
       messages: [{ role: "user", content: [{ type: "text", text: "Here is 1 photo of one item." }, { type: "file", data: PHOTO, mediaType: "image" }] }],
     });
   }, { onModel });
@@ -86,6 +86,7 @@ describe("direct Gemini structured output", () => {
     const { url, body, apiKey } = calls[0];
     expect(url).toContain("/models/gemini-3.5-flash-lite:generateContent");
     expect(apiKey).toBe("test-key-not-real");
+    expect(JSON.stringify(body.systemInstruction)).toContain("You list secondhand clothing on Depop.");
     const config = body.generationConfig as { responseMimeType: string; responseJsonSchema: { type: string; required: string[]; properties: Record<string, { type?: string; enum?: string[]; items?: { enum?: string[] } }> } };
     expect(config.responseMimeType).toBe("application/json");
     const schema = config.responseJsonSchema;
