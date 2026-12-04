@@ -57,7 +57,7 @@ export async function POST(req: NextRequest) {
         // retries would otherwise run first and slow down moving past a free-tier 429.
         maxRetries: 0,
         schema: analysisSchema,
-        experimental_repairText: trimAnalysisArrays,
+        repairText: trimAnalysisArrays,
         system: SYSTEM_PROMPT,
         temperature: 0.2,
         messages: [
