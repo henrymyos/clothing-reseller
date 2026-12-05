@@ -74,3 +74,18 @@ describe("analyze with the Depop search out of credits", () => {
     expect(body.notices).toEqual([]);
   });
 });
+
+describe("analyze with a bad request body", () => {
+  it.each(["not json", "null"])("answers %s with 400, not 500, and calls no model", async (raw) => {
+    generateObject.mockReset();
+    const { POST } = await import("@/app/api/analyze/route");
+    const res = await POST(new NextRequest("http://localhost/api/analyze", {
+      method: "POST",
+      headers: { "content-type": "application/json", "x-forwarded-for": "10.0.0.2" },
+      body: raw,
+    }));
+    expect(res.status).toBe(400);
+    expect((await res.json()).error).toMatch(/at least one photo/);
+    expect(generateObject).not.toHaveBeenCalled();
+  });
+});
