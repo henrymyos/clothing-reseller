@@ -34,7 +34,8 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "Too many items analyzed in the last hour — try again in a bit." }, { status: 429 });
   }
   try {
-    const body = (await req.json()) as { images?: unknown; image?: unknown; description?: unknown; sales?: unknown };
+    // Malformed or non-object JSON is a bad request (400 below), not a server error.
+    const body = ((await req.json().catch(() => null)) ?? {}) as { images?: unknown; image?: unknown; description?: unknown; sales?: unknown };
     // Accept the old single-image shape too, so a cached client keeps working.
     const raw = Array.isArray(body.images) ? body.images : body.image ? [body.image] : [];
     const images = raw.filter((i): i is string => typeof i === "string" && i.startsWith("data:image/")).slice(0, MAX_PHOTOS);
