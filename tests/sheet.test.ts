@@ -42,4 +42,11 @@ describe("GET /api/sheet", () => {
     expect((await GET(req(link))).status).toBe(413);
     expect(pulled).toBeLessThan(10);
   });
+  it("caps one IP at 60 reads an hour, without fetching past the cap", async () => {
+    csv("a\n1\n");
+    const fromIp = () => new NextRequest(`http://localhost/api/sheet?url=${encodeURIComponent(link)}`, { headers: { "x-forwarded-for": "203.0.113.9" } });
+    for (let i = 0; i < 60; i++) expect((await GET(fromIp())).status).toBe(200);
+    expect((await GET(fromIp())).status).toBe(429);
+    expect(vi.mocked(fetch)).toHaveBeenCalledTimes(60);
+  });
 });

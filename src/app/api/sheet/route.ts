@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { sheetExportUrl } from "@/lib/sheets";
+import { clientIp, rateLimited } from "@/lib/rateLimit";
 
 // Reads a Google Sheet the seller has shared "Anyone with the link can view", as
 // CSV, so her inventory page can refresh from the sheet she already keeps. Only
@@ -7,6 +8,11 @@ import { sheetExportUrl } from "@/lib/sheets";
 const MAX_BYTES = 2_000_000;
 
 export async function GET(req: NextRequest) {
+  // Each call makes the server fetch up to 2 MB from Google, so a script can't use
+  // this as a free proxy; a seller refreshing by hand never gets near 60 an hour.
+  if (rateLimited(`sheet:${clientIp(req.headers)}`, 60, 60 * 60 * 1000)) {
+    return NextResponse.json({ error: "Too many sheet refreshes. Try again in a few minutes." }, { status: 429, headers: { "cache-control": "no-store" } });
+  }
   const exportUrl = sheetExportUrl(req.nextUrl.searchParams.get("url") ?? "");
   if (!exportUrl) return NextResponse.json({ error: "That isn't a Google Sheets link." }, { status: 400 });
   try {
