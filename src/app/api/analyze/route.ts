@@ -12,6 +12,7 @@ import { PRICE_CHECK_SKIPPED, compsNote, friendlyError, modelNotice, searchNotic
 export const maxDuration = 60;
 
 const MAX_PHOTOS = 6;
+const PHOTO_DATA_URL = /^data:image\/(jpeg|png|webp);base64,/;
 
 const SYSTEM_PROMPT = `You are an expert Depop seller who lists secondhand clothing.
 You get one to six photos of a single item — typically front, back, the brand/size/care tags, and close-ups of any flaws — and fill in everything Depop's listing form needs.
@@ -38,7 +39,9 @@ export async function POST(req: NextRequest) {
     const body = ((await req.json().catch(() => null)) ?? {}) as { images?: unknown; image?: unknown; description?: unknown; sales?: unknown };
     // Accept the old single-image shape too, so a cached client keeps working.
     const raw = Array.isArray(body.images) ? body.images : body.image ? [body.image] : [];
-    const images = raw.filter((i): i is string => typeof i === "string" && i.startsWith("data:image/")).slice(0, MAX_PHOTOS);
+    // The app always sends base64 JPEGs (PNG is the canvas fallback); anything else,
+    // e.g. SVG text, would only burn a model call on a photo the model can't read.
+    const images = raw.filter((i): i is string => typeof i === "string" && PHOTO_DATA_URL.test(i)).slice(0, MAX_PHOTOS);
     if (!images.length) {
       return NextResponse.json({ error: "Add at least one photo of the item." }, { status: 400 });
     }

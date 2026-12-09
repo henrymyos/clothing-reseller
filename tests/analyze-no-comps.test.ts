@@ -88,4 +88,15 @@ describe("analyze with a bad request body", () => {
     expect((await res.json()).error).toMatch(/at least one photo/);
     expect(generateObject).not.toHaveBeenCalled();
   });
+
+  it("rejects non-photo data URLs before any model call", async () => {
+    const { POST } = await import("@/app/api/analyze/route");
+    const res = await POST(new NextRequest("http://localhost/api/analyze", {
+      method: "POST",
+      headers: { "content-type": "application/json", "x-forwarded-for": "10.0.0.2" },
+      body: JSON.stringify({ images: ["data:image/svg+xml,<svg/>", "data:image/gif;base64,R0lG"] }),
+    }));
+    expect(res.status).toBe(400);
+    expect(generateObject).not.toHaveBeenCalled();
+  });
 });
