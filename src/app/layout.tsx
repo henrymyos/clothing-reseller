@@ -11,6 +11,8 @@ const geistSans = Geist({
 const geistMono = Geist_Mono({
   variable: "--font-geist-mono",
   subsets: ["latin"],
+  // Only the shop page's Sheets paste box uses mono; fetch it when that box renders.
+  preload: false,
 });
 
 const fraunces = Fraunces({
