@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Fraunces, Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
 import AppNav from "@/components/AppNav";
@@ -30,6 +30,14 @@ export const metadata: Metadata = {
   // Link previews (iMessage, Slack, Discord): text card, no image.
   openGraph: { title: "SnapList", description, siteName: "SnapList", type: "website" },
   twitter: { card: "summary", title: "SnapList", description },
+};
+
+// Phone browser bar matches the page background (--cream in globals.css, light and dark).
+export const viewport: Viewport = {
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#fbf6f0" },
+    { media: "(prefers-color-scheme: dark)", color: "#17100f" },
+  ],
 };
 
 export default function RootLayout({
