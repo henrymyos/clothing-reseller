@@ -384,7 +384,7 @@ function Results({ result, draft, setDraft }: { result: AnalyzeResponse; draft: 
           {draft.flaws.map((f, i) => (
             <div key={i} className="flex gap-2">
               <input aria-label={`Flaw ${i + 1}`} value={f} onChange={(e) => set("flaws", draft.flaws.map((x, j) => (j === i ? e.target.value : x)))} className={input} />
-              <button type="button" onClick={() => set("flaws", draft.flaws.filter((_, j) => j !== i))} className="rounded-lg border border-line-strong px-3 text-sm" aria-label="Remove flaw">×</button>
+              <button type="button" onClick={() => set("flaws", draft.flaws.filter((_, j) => j !== i))} className="rounded-lg border border-line-strong px-3 text-sm" aria-label={`Remove flaw ${i + 1}`}>×</button>
             </div>
           ))}
           <button type="button" onClick={() => set("flaws", [...draft.flaws, ""])} className="text-sm font-medium text-ink-soft hover:text-cherry">+ Add a flaw</button>
