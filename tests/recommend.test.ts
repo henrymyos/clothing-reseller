@@ -57,5 +57,13 @@ describe("recommendations", () => {
     expect(normSize("X-Large")).toBe("XL");
     expect(normSize("Men's Extra Large")).toBe("XL");
     expect(normSize("xx-large")).toBe("XXL");
+    expect(normSize("2XL")).toBe("XXL");
+    expect(normSize("Men's 3XL")).toBe("XXXL");
+    expect(normSize("4XL")).toBe("4XL");
+    expect(normSize("XXX-Large")).toBe("XXXL");
+    expect(normSize("xx-small")).toBe("XXS");
+    expect(normSize("Med")).toBe("M");
+    expect(normSize("Women's SM")).toBe("S");
+    expect(normSize("LG")).toBe("L");
   });
 });

@@ -136,7 +136,11 @@ export function recommend(r: Report, sales: Sale[] = [], today: string, s: Setti
   return out;
 }
 
-const SIZE_WORDS: Record<string, string> = { XSMALL: "XS", SMALL: "S", MEDIUM: "M", LARGE: "L", XLARGE: "XL", XXLARGE: "XXL" };
+// Spelled-out, abbreviated and numeric forms map to one bucket each, so "2XL" and "XXL" sales count together.
+const SIZE_WORDS: Record<string, string> = {
+  XXXSMALL: "XXXS", XXSMALL: "XXS", XSMALL: "XS", SMALL: "S", SM: "S", MEDIUM: "M", MED: "M", MD: "M",
+  LARGE: "L", LG: "L", LRG: "L", XLARGE: "XL", XXLARGE: "XXL", XXXLARGE: "XXXL", "2XL": "XXL", "3XL": "XXXL",
+};
 
 // "Men's M" / "M" / "Medium" → "M"; waist sizes and kids' sizes are left as-is.
 export function normSize(raw: string): string {
