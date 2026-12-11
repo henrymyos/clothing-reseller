@@ -192,7 +192,7 @@ export default function Home() {
             maxLength={500}
             rows={2}
             placeholder="Optional: anything the photos don't show — brand, size, era, fit, flaws."
-            className="mt-3 w-full resize-none rounded-xl border border-line-strong bg-surface p-3 text-sm placeholder:text-muted/70 focus:border-cherry focus:outline-none focus:ring-2 focus:ring-cherry/15"
+            className="mt-3 w-full resize-none rounded-xl border border-line-strong bg-surface p-3 text-sm placeholder:text-muted focus:border-cherry focus:outline-none focus:ring-2 focus:ring-cherry/15"
           />
           <div className="mt-3 flex gap-3">
             {result && (

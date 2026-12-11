@@ -9,15 +9,15 @@
   --line-strong: #e2cdbd;  /* inputs, dashed drop zone */
   --ink: #2b1a1f;          /* text */
   --ink-soft: #5c464b;
-  --muted: #8f797c;
+  --muted: #7b686b;
   --cherry: #d7263d;       /* primary actions, selections */
   --cherry-dark: #b51d31;
   --on-cherry: #ffffff;    /* text on cherry fills */
   --blush: #fdecee;        /* soft highlights */
   --blush-strong: #f8d3d8;
-  --sage: #2e8b67;         /* money / success */
+  --sage: #287a5b;         /* money / success */
   --sage-soft: #e5f3ec;
-  --honey: #b8720a;        /* warnings */
+  --honey: #995f08;        /* warnings */
   --honey-soft: #fdf1dc;
 }
 
