@@ -244,6 +244,8 @@ export async function exaSearchDepop(apiKey: string, query: string): Promise<Exa
     method: "POST",
     headers: { "content-type": "application/json", "x-api-key": apiKey },
     body: JSON.stringify({ query, numResults: NUM_RESULTS, includeDomains: ["depop.com"], contents: { text: { maxCharacters: 1200 } } }),
+    // A stalled search fails into "search failed" instead of running /api/analyze past its 60 s limit.
+    signal: AbortSignal.timeout(12_000),
   });
   const json = await res.json().catch(() => null);
   if (!res.ok) {
