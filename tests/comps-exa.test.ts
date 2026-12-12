@@ -85,4 +85,17 @@ describe("getDepopComps Exa usage", () => {
     fetchMock.mockResolvedValueOnce(new Response("upstream down", { status: 503 }));
     await expect(exaSearchDepop("k1", "q")).rejects.toThrow("HTTP 503");
   });
+
+  it("fails, and doesn't cache, when a 200 body stalls past the timeout or isn't JSON", async () => {
+    // A 200 whose body read aborts mid-stream, like AbortSignal.timeout firing after the headers arrive.
+    const stalled = () => new Response(new ReadableStream({ start(c) { c.error(new DOMException("The operation was aborted due to timeout", "TimeoutError")); } }), { status: 200 });
+    fetchMock.mockResolvedValueOnce(stalled()).mockResolvedValueOnce(stalled());
+    const { comps, search } = await getDepopComps(analysis("stall"));
+    expect(comps).toBeNull();
+    expect(search.state).toBe("failed");
+    await getDepopComps(analysis("stall"));
+    expect(exaSearch).toHaveBeenCalledTimes(2); // both queries searched again: nothing empty was cached
+    fetchMock.mockResolvedValueOnce(new Response("<html>oops</html>", { status: 200 }));
+    await expect(exaSearchDepop("k1", "q")).rejects.toThrow();
+  });
 });
