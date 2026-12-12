@@ -79,6 +79,7 @@ describe("getDepopComps Exa usage", () => {
     expect((init.headers as Record<string, string>)["x-api-key"]).toBe("k1");
     expect(JSON.parse(String(init.body))).toEqual({ query: "gildan hoodie", numResults: 10, includeDomains: ["depop.com"], contents: { text: { maxCharacters: 1200 } } });
     expect(rows[0]).toEqual(result(1));
+    expect(init.signal).toBeInstanceOf(AbortSignal); // the 12 s timeout
     fetchMock.mockResolvedValueOnce(Response.json({ error: { message: "Invalid API key" } }, { status: 401 }));
     await expect(exaSearchDepop("bad", "q")).rejects.toThrow("Invalid API key");
     fetchMock.mockResolvedValueOnce(new Response("upstream down", { status: 503 }));
