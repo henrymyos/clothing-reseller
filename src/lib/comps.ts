@@ -247,7 +247,9 @@ export async function exaSearchDepop(apiKey: string, query: string): Promise<Exa
     // A stalled search fails into "search failed" instead of running /api/analyze past its 60 s limit.
     signal: AbortSignal.timeout(12_000),
   });
-  const json = await res.json().catch(() => null);
+  // Only an error body may be unreadable: a 200 whose body stalls (the 12 s timeout fires mid-read)
+  // or isn't JSON must fail, not read as "no results" and get cached for a day.
+  const json = res.ok ? await res.json() : await res.json().catch(() => null);
   if (!res.ok) {
     // Exa errors come as { error: "..." } or { error: { message } }; keep its text so "credits limit" stays readable.
     const e = json?.error;
