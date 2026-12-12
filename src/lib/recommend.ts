@@ -139,7 +139,8 @@ export function recommend(r: Report, sales: Sale[] = [], today: string, s: Setti
 // Spelled-out, abbreviated and numeric forms map to one bucket each, so "2XL" and "XXL" sales count together.
 const SIZE_WORDS: Record<string, string> = {
   XXXSMALL: "XXXS", XXSMALL: "XXS", XSMALL: "XS", SMALL: "S", SM: "S", MEDIUM: "M", MED: "M", MD: "M",
-  LARGE: "L", LG: "L", LRG: "L", XLARGE: "XL", XXLARGE: "XXL", XXXLARGE: "XXXL", "2XL": "XXL", "3XL": "XXXL",
+  LARGE: "L", LG: "L", LRG: "L", XLARGE: "XL", XXLARGE: "XXL", XXXLARGE: "XXXL",
+  XXXXLARGE: "4XL", XXXXL: "4XL", XXXXXL: "5XL", "2XL": "XXL", "3XL": "XXXL",
 };
 
 // "Men's M" / "M" / "Medium" → "M"; waist sizes and kids' sizes are left as-is.
@@ -151,7 +152,7 @@ export function normSize(raw: string): string {
   // "Extra Large" / "X-Large" → "XLARGE", so spelled-out sizes land in the same bucket as "XL".
   const word = bare.replace(/\bEXTRA[\s-]+/g, "X").replace(/\b(X+)-(?=SMALL|LARGE)/g, "$1")
     .split(/[\s,/()]+/).filter(Boolean).reverse().map((w) => SIZE_WORDS[w] ?? w)
-    .find((w) => /^(XXXS|XXS|XS|S|M|L|XL|XXL|XXXL|[2-5]XL)$/.test(w));
+    .find((w) => /^(XXXS|XXS|XS|S|M|L|XL|XXL|XXXL|[45]XL)$/.test(w));
   if (word) return word;
   return (bare || t).slice(0, 8);
 }
