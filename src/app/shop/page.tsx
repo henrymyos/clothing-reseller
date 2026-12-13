@@ -320,7 +320,7 @@ function ImportCard({ store, onChange }: { store: InventoryStore | null; onChang
               {busy ? "Refreshing…" : "Refresh"}
             </button>
           )}
-          <button type="button" onClick={() => setOpen((o) => !o)} className="min-h-11 rounded-lg border border-line-strong px-3 py-1.5 text-xs font-semibold hover:bg-blush">{store ? "Update" : "Import"}</button>
+          <button type="button" aria-expanded={open} onClick={() => setOpen((o) => !o)} className="min-h-11 rounded-lg border border-line-strong px-3 py-1.5 text-xs font-semibold hover:bg-blush">{store ? "Update" : "Import"}</button>
         </div>
       </div>
       {open && (
@@ -329,19 +329,19 @@ function ImportCard({ store, onChange }: { store: InventoryStore | null; onChang
             <p className="font-semibold text-ink">Paste from Google Sheets</p>
             <p className="mt-0.5">In the sheet, click the corner box to select everything, copy (⌘C), and paste here.</p>
             <textarea aria-label="Paste from Google Sheets" value={paste} onChange={(e) => setPaste(e.target.value)} rows={3} placeholder="SOLD?  SKU  NAME  COST  …" className={`${input} mt-1.5 font-mono text-xs`} />
-            <button type="button" disabled={!paste.trim()} onClick={() => take(paste, "pasted sheet")} className="mt-1.5 rounded-lg bg-cherry px-3 py-2 text-xs font-semibold text-on-cherry hover:bg-cherry-dark disabled:opacity-40">Use pasted sheet</button>
+            <button type="button" disabled={!paste.trim()} onClick={() => take(paste, "pasted sheet")} className="mt-1.5 min-h-11 rounded-lg bg-cherry px-3 py-2 text-xs font-semibold text-on-cherry hover:bg-cherry-dark disabled:opacity-40">Use pasted sheet</button>
           </div>
           <div>
             <p className="font-semibold text-ink">Or link it (refreshes with one tap)</p>
             <p className="mt-0.5">The sheet must be shared as “Anyone with the link — Viewer”. Anyone with the link could then see your costs.</p>
             <div className="mt-1.5 flex gap-2">
               <input aria-label="Google Sheet link" value={link} onChange={(e) => setLink(e.target.value)} placeholder="https://docs.google.com/spreadsheets/d/…" className={input} />
-              <button type="button" disabled={!link.trim() || busy} onClick={() => void fromLink(link)} className="shrink-0 rounded-lg bg-cherry px-3 py-2 text-xs font-semibold text-on-cherry hover:bg-cherry-dark disabled:opacity-40">{busy ? "Loading…" : "Load"}</button>
+              <button type="button" disabled={!link.trim() || busy} onClick={() => void fromLink(link)} className="min-h-11 shrink-0 rounded-lg bg-cherry px-3 py-2 text-xs font-semibold text-on-cherry hover:bg-cherry-dark disabled:opacity-40">{busy ? "Loading…" : "Load"}</button>
             </div>
           </div>
           <div>
             <p className="font-semibold text-ink">Or a CSV file</p>
-            <button type="button" onClick={() => fileRef.current?.click()} className="mt-1.5 rounded-lg border border-line-strong bg-surface px-3 py-2 text-xs font-semibold hover:bg-blush">Choose CSV file</button>
+            <button type="button" onClick={() => fileRef.current?.click()} className="mt-1.5 min-h-11 rounded-lg border border-line-strong bg-surface px-3 py-2 text-xs font-semibold hover:bg-blush">Choose CSV file</button>
           </div>
           <p className="text-muted">
             Needs at least an item name and a cost column; sold?, SKU, purchase/listing/selling dates, listing/selling price and revenue (payout) are used when present.
@@ -422,7 +422,7 @@ function StaleCard({ r, staleDays }: { r: Report; staleDays: number }) {
           </li>
         ))}
       </ul>
-      {r.stale.length > 6 && <button onClick={() => setAll((a) => !a)} className="mt-2 w-full rounded-lg border border-line py-2 text-sm font-medium text-ink-soft hover:bg-blush">{all ? "Show fewer" : `See all ${r.stale.length}`}</button>}
+      {r.stale.length > 6 && <button type="button" aria-expanded={all} onClick={() => setAll((a) => !a)} className="mt-2 min-h-11 w-full rounded-lg border border-line py-2 text-sm font-medium text-ink-soft hover:bg-blush">{all ? "Show fewer" : `See all ${r.stale.length}`}</button>}
     </Card>
   );
 }

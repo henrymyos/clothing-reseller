@@ -537,7 +537,7 @@ function CompsCard({ comps }: { comps: Comps }) {
         ))}
       </ul>
       {comps.listings.length > 5 && (
-        <button onClick={() => setShowAll((s) => !s)} className="mt-3 w-full rounded-lg border border-line py-2 text-sm font-medium text-ink-soft hover:bg-blush">
+        <button type="button" aria-expanded={showAll} onClick={() => setShowAll((s) => !s)} className="mt-3 min-h-11 w-full rounded-lg border border-line py-2 text-sm font-medium text-ink-soft hover:bg-blush">
           {showAll ? "Show fewer" : `See all ${comps.listings.length}`}
         </button>
       )}
