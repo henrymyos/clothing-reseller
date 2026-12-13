@@ -65,6 +65,12 @@ describe("recommendations", () => {
     expect(normSize("Men's XXXXL")).toBe("4XL");
     expect(normSize("XXXX-Large")).toBe("4XL");
     expect(normSize("XXXXXL")).toBe("5XL");
+    // Plus-size tags used to make their own buckets
+    expect(normSize("Women's 2X")).toBe("XXL");
+    expect(normSize("3x")).toBe("XXXL");
+    expect(normSize("XXX")).toBe("XXXL");
+    expect(normSize("2XS")).toBe("XXS");
+    expect(normSize("1X")).toBe("1X");
     expect(normSize("xx-small")).toBe("XXS");
     expect(normSize("Med")).toBe("M");
     expect(normSize("Women's SM")).toBe("S");

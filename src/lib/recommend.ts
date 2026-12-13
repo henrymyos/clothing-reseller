@@ -141,6 +141,8 @@ const SIZE_WORDS: Record<string, string> = {
   XXXSMALL: "XXXS", XXSMALL: "XXS", XSMALL: "XS", SMALL: "S", SM: "S", MEDIUM: "M", MED: "M", MD: "M",
   LARGE: "L", LG: "L", LRG: "L", XLARGE: "XL", XXLARGE: "XXL", XXXLARGE: "XXXL",
   XXXXLARGE: "4XL", XXXXL: "4XL", XXXXXL: "5XL", "2XL": "XXL", "3XL": "XXXL",
+  // Plus-size tags ("2X", "3X") and the bare "XXX" mean the same as XXL/XXXL/4XL/5XL; 1X is skipped (women's plus, not XL).
+  "2X": "XXL", "3X": "XXXL", "4X": "4XL", "5X": "5XL", XXX: "XXXL", "2XS": "XXS", "3XS": "XXXS",
 };
 
 // "Men's M" / "M" / "Medium" → "M"; waist sizes and kids' sizes are left as-is.
