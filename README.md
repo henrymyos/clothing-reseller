@@ -66,8 +66,8 @@ stock, and the data imports. `/inventory` redirects to `/shop`.
 
 `src/lib/model.ts` builds the chain of models to try, in order:
 
-1. **Direct Gemini**, only when `GOOGLE_GENERATIVE_AI_API_KEY` is set: Gemini 2.5 Flash Lite,
-   then Gemini 2.5 Flash, called on Google's Gemini API with a free Google AI Studio key
+1. **Direct Gemini**, only when `GOOGLE_GENERATIVE_AI_API_KEY` is set: Gemini 3.5 Flash Lite,
+   then Gemini 3.8 Flash, called on Google's Gemini API with a free Google AI Studio key
    (`@ai-sdk/google`). Both are vision models on Google's free tier.
 2. **The Vercel AI Gateway** (uses the gateway's credit): Claude Haiku, then the gateway's
    free-tier fallbacks Gemini 2.5 Flash Lite → GPT-5 nano → Gemini 3.1 Flash Lite.
