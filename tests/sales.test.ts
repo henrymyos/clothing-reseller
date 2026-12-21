@@ -63,6 +63,15 @@ describe("matchMySales", () => {
     expect(m.familyCount).toBe(2);
     expect(m.familyMedian).toBeNull(); // fewer than 3
   });
+  it("finds the brand anywhere in the title, as whole words", () => {
+    const sale = (title: string): Sale => ({ title, brand: "", category: "", size: "", price: 20, date: "2026-10-01" });
+    const matches = (brand: string, titles: string[]) => matchMySales(
+      { brand, brandTier: "mainstream", itemType: "Hoodie", distinctiveFeatures: [], searchQuery: "" }, titles.map(sale),
+    ).matches.map((m) => m.title);
+    expect(matches("Carhartt", ["Vintage Carhartt hoodie", "Nike hoodie"])).toEqual(["Vintage Carhartt hoodie"]);
+    expect(matches("Ralph Lauren", ["Polo Ralph Lauren hoodie"])).toHaveLength(1);
+    expect(matches("Gap", ["Big Apple hoodie"])).toEqual([]);
+  });
   it("cleans whatever the client sends", () => {
     expect(cleanSales([{ title: "x", price: 10, buyer: "Jane" }, { title: "", price: 5 }, { title: "y", price: -1 }, "junk"]))
       .toEqual([{ title: "x", price: 10, brand: "", category: "", size: "", date: "" }]);

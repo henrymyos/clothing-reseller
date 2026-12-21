@@ -109,6 +109,13 @@ export function brandMatches(target: string, listing: string): boolean {
   return a.includes(b) || b.includes(a);
 }
 
+// The whole brand name as words anywhere in a title ("Vintage Carhartt hoodie"); whole
+// words, so "Gap" isn't found in "big apple".
+export function titleHasBrand(title: string, brand: string): boolean {
+  const b = normWords(brand).join(" ");
+  return !!b && ` ${normWords(title).join(" ")} `.includes(` ${b} `);
+}
+
 export function needsBrandMatch(a: Pick<Analysis, "brand" | "brandTier">): boolean {
   return (a.brandTier === "designer" || a.brandTier === "mainstream") && !/^(unknown|unbranded)$/i.test(a.brand.trim());
 }
