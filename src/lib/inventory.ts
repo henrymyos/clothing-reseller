@@ -6,7 +6,7 @@
 
 import { DEFAULT_FEES, profit, type Fees } from "@/lib/depop";
 import { parseCsv, parsePrice, type Sale } from "@/lib/sales";
-import { median, quantile } from "@/lib/comps";
+import { garmentFamily, median, quantile } from "@/lib/comps";
 
 export type InvItem = {
   sku: string;
@@ -25,17 +25,23 @@ export const MAX_ITEMS = 5000;
 
 // ---------- parsing ----------
 
-// "7/18/2026", "2026-07-18", "7/18/26" → "2026-07-18".
+// "7/18/2026", "2026-07-18", "7/18/26" → "2026-07-18". A date that doesn't exist
+// ("18/7/2026", "2/30/2026") reads as blank: one NaN would spoil every average.
 export function parseDate(v: string): string {
   const s = (v || "").trim();
   let m = s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
-  if (m) return `${m[1]}-${m[2].padStart(2, "0")}-${m[3].padStart(2, "0")}`;
+  if (m) return realDate(m[1], m[2], m[3]);
   m = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{2,4})$/);
   if (m) {
     const y = m[3].length === 2 ? `20${m[3]}` : m[3];
-    return `${y}-${m[1].padStart(2, "0")}-${m[2].padStart(2, "0")}`;
+    return realDate(y, m[1], m[2]);
   }
   return "";
+}
+function realDate(y: string, m: string, d: string): string {
+  const t = new Date(Date.UTC(Number(y), Number(m) - 1, Number(d)));
+  return t.getUTCMonth() === Number(m) - 1 && t.getUTCDate() === Number(d)
+    ? `${y}-${m.padStart(2, "0")}-${d.padStart(2, "0")}` : "";
 }
 
 const money = (v: string): number | null => {
@@ -130,8 +136,8 @@ export function cleanInventory(x: unknown): InvItem[] {
     if (!name) return [];
     return [{
       sku: str(r.sku, 20), name, cost: Math.max(0, num(r.cost) ?? 0),
-      purchased: str(r.purchased, 10), listed: str(r.listed, 10), listPrice: num(r.listPrice),
-      sold: r.sold === true, soldDate: str(r.soldDate, 10), soldPrice: num(r.soldPrice), revenue: num(r.revenue),
+      purchased: parseDate(str(r.purchased, 10)), listed: parseDate(str(r.listed, 10)), listPrice: num(r.listPrice),
+      sold: r.sold === true, soldDate: parseDate(str(r.soldDate, 10)), soldPrice: num(r.soldPrice), revenue: num(r.revenue),
     }];
   });
 }
@@ -146,14 +152,15 @@ const avg = (xs: number[]) => (xs.length ? xs.reduce((s, x) => s + x, 0) / xs.le
 const med = (xs: number[]) => (xs.length ? median([...xs].sort((a, b) => a - b)) : null);
 
 // Her shop in plain groups. Thermals/henleys are split out because they're most of it.
+// Short words match whole, or "Steelers" is a tee and "harvest" is a vest.
 export function itemGroup(name: string): string {
   const t = name.toLowerCase();
   if (/thermal|henley|waffle/.test(t)) return "Thermals & henleys";
   if (/hoodie|crewneck|sweatshirt/.test(t)) return "Hoodies & crewnecks";
-  if (/quarter zip|sweater|cardigan|knit|fleece|vest/.test(t)) return "Sweaters & fleece";
+  if (/quarter zip|sweater|cardigan|knit|fleece|\bvests?\b/.test(t)) return "Sweaters & fleece";
   if (/shorts/.test(t)) return "Shorts";
   if (/jean|pants|trousers|joggers|cargos?$/.test(t)) return "Jeans & pants";
-  if (/polo|shirt|tee|tank|top|long sleeve|jersey/.test(t)) return "Shirts & tees";
+  if (/polo|shirt|\btees?\b|\btank|\btops?\b|long sleeve|jersey/.test(t)) return "Shirts & tees";
   return "Other";
 }
 
@@ -351,7 +358,9 @@ export function analyzeInventory(raw: InvItem[], today: string, s: Settings = DE
 export function inventoryToSales(items: InvItem[]): Sale[] {
   return items
     .filter((i) => i.sold && i.soldPrice != null)
-    .map((i) => ({ title: i.name, brand: "", category: itemGroup(i.name), size: "", price: i.soldPrice!, date: i.soldDate }));
+    // The group is only a fallback: "Jeans & pants" in front of "Dickies work pants" made
+    // every pair of pants count as jeans, so her pants sales never priced new pants.
+    .map((i) => ({ title: i.name, brand: "", category: garmentFamily(i.name) === "other" ? itemGroup(i.name) : "", size: "", price: i.soldPrice!, date: i.soldDate }));
 }
 
 // Next SKU in her numbering ("0189" → "0190").
