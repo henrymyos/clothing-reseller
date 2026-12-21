@@ -11,6 +11,9 @@ export type Sale = { title: string; brand: string; category: string; size: strin
 
 export const MAX_SALES = 1000;
 
+// What Depop's brand column says when it names no real brand.
+export const NO_BRAND = /^(other|american vintage|unbranded|unknown)?$/i;
+
 // RFC-4180-ish CSV: quoted fields, doubled quotes, commas/newlines inside quotes.
 export function parseCsv(text: string): string[][] {
   const rows: string[][] = [];
@@ -119,7 +122,9 @@ export function matchMySales(target: Pick<Analysis, "brand" | "brandTier" | "ite
     return fam === "other" || f === fam;
   });
   const scored: SaleMatch[] = sameFamily.map((s) => {
-    const brandOk = brandMatches(target.brand, s.brand) || brandMatches(target.brand, s.title.split(" ")[0] ?? "") || titleHasBrand(s.title, target.brand);
+    const brandOk = brandMatches(target.brand, s.brand) || brandMatches(target.brand, s.title.split(" ")[0] ?? "")
+      // A recorded brand beats a word later in the title: a Nike "Super Bowl Champion" tee isn't Champion.
+      || (NO_BRAND.test(s.brand.trim()) && titleHasBrand(s.title, target.brand));
     const design = designMatch(keyWords, `${s.title} ${s.brand}`);
     let similarity: number;
     if (needsBrandMatch(target)) similarity = brandOk ? (design === "different" ? 80 : 92) : design === "different" ? 0 : 70;

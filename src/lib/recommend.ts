@@ -5,7 +5,7 @@
 
 import { median } from "@/lib/comps";
 import { DEFAULT_SETTINGS, payoutAt, type Report, type Settings } from "@/lib/inventory";
-import type { Sale } from "@/lib/sales";
+import { NO_BRAND, type Sale } from "@/lib/sales";
 
 export type Rec = {
   kind: "buy" | "skip" | "pay" | "size" | "brand" | "price" | "boost" | "stock" | "markdown";
@@ -78,7 +78,7 @@ export function recommend(r: Report, sales: Sale[] = [], today: string, s: Setti
     const brands = new Map<string, number[]>();
     for (const x of sales) {
       const b = x.brand.trim();
-      if (!b || /^(other|american vintage|unbranded|unknown)$/i.test(b)) continue;
+      if (NO_BRAND.test(b)) continue;
       brands.set(b, [...(brands.get(b) ?? []), x.price]);
     }
     const best = [...brands].filter(([, p]) => p.length >= 3).map(([b, p]) => [b, med(p)!, p.length] as const).sort((a, b) => b[1] - a[1]).slice(0, 4);
