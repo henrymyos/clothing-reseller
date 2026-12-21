@@ -5,7 +5,7 @@
 // dropped before anything is stored or sent. Stored on her device only.
 
 import type { Analysis } from "@/lib/schema";
-import { brandMatches, designMatch, designWords, garmentFamily, median, needsBrandMatch } from "@/lib/comps";
+import { brandMatches, designMatch, designWords, garmentFamily, median, needsBrandMatch, titleHasBrand } from "@/lib/comps";
 
 export type Sale = { title: string; brand: string; category: string; size: string; price: number; date: string };
 
@@ -119,7 +119,7 @@ export function matchMySales(target: Pick<Analysis, "brand" | "brandTier" | "ite
     return fam === "other" || f === fam;
   });
   const scored: SaleMatch[] = sameFamily.map((s) => {
-    const brandOk = brandMatches(target.brand, s.brand) || brandMatches(target.brand, s.title.split(" ")[0] ?? "");
+    const brandOk = brandMatches(target.brand, s.brand) || brandMatches(target.brand, s.title.split(" ")[0] ?? "") || titleHasBrand(s.title, target.brand);
     const design = designMatch(keyWords, `${s.title} ${s.brand}`);
     let similarity: number;
     if (needsBrandMatch(target)) similarity = brandOk ? (design === "different" ? 80 : 92) : design === "different" ? 0 : 70;
