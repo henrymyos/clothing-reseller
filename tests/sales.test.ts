@@ -72,6 +72,13 @@ describe("matchMySales", () => {
     expect(matches("Ralph Lauren", ["Polo Ralph Lauren hoodie"])).toHaveLength(1);
     expect(matches("Gap", ["Big Apple hoodie"])).toEqual([]);
   });
+  it("trusts the recorded brand over a brand word in the title", () => {
+    const sale = (title: string, brand: string): Sale => ({ title, brand, category: "", size: "", price: 20, date: "2026-10-01" });
+    const m = matchMySales({ brand: "Champion", brandTier: "mainstream", itemType: "T-shirt", distinctiveFeatures: [], searchQuery: "" }, [
+      sale("Super Bowl Champion tee", "Nike"), sale("Grey script tee", "Champion"), sale("Vintage Champion tee", "Other"), sale("Red Champion tee", ""),
+    ]);
+    expect(m.matches.map((s) => s.title)).toEqual(["Grey script tee", "Vintage Champion tee", "Red Champion tee"]);
+  });
   it("cleans whatever the client sends", () => {
     expect(cleanSales([{ title: "x", price: 10, buyer: "Jane" }, { title: "", price: 5 }, { title: "y", price: -1 }, "junk"]))
       .toEqual([{ title: "x", price: 10, brand: "", category: "", size: "", date: "" }]);
