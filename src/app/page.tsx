@@ -196,7 +196,8 @@ export default function Home() {
           />
           <div className="mt-3 flex gap-3">
             {result && (
-              <button onClick={startOver} className="flex-1 rounded-xl border border-line-strong bg-surface py-3 font-medium transition hover:bg-blush">
+              // Off during a re-analysis: its answer would land on the emptied form.
+              <button onClick={startOver} disabled={status === "loading"} className="flex-1 rounded-xl border border-line-strong bg-surface py-3 font-medium transition hover:bg-blush disabled:opacity-40">
                 New item
               </button>
             )}
