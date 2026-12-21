@@ -3,6 +3,7 @@ import {
   analyzeInventory, breakEvenPrice, cleanInventory, importInventory, inventoryToSales, itemGroup,
   mapInventoryColumns, nextSku, parseDate, reportCsv, sheetRow, type InvItem,
 } from "@/lib/inventory";
+import { matchMySales } from "@/lib/sales";
 import { DEFAULT_FEES, profit } from "@/lib/depop";
 
 // Shaped like a reseller's tracking sheet (made-up items) pasted from Google Sheets (tab-separated),
@@ -49,6 +50,14 @@ describe("importing her sheet", () => {
     expect(parseDate("2026-7-8")).toBe("2026-07-08");
     expect(parseDate("10/1/26")).toBe("2026-10-01");
     expect(parseDate("")).toBe("");
+    expect(parseDate("2/29/2028")).toBe("2028-02-29");
+  });
+  it("reads a date that doesn't exist as blank, so no average turns into NaN", () => {
+    for (const d of ["18/7/2026", "2/30/2026", "2026-13-01", "0/5/2026"]) expect(parseDate(d)).toBe("");
+    const r = importInventory("Name\tCost\tListed date\tSold date\tSold price\tSold\nTee\t3\t18/7/2026\t7/20/2026\t12\tTRUE\nTee\t3\t7/1/2026\t7/5/2026\t12\tTRUE");
+    if (!("items" in r)) throw new Error(r.error);
+    expect(analyzeInventory(r.items, "2026-12-21").totals.medianDaysToSell).toBe(4);
+    expect(cleanInventory([{ name: "x", cost: 2, listed: "2026-18-07" }])[0].listed).toBe("");
   });
   it("cleans what comes back from storage", () => {
     expect(cleanInventory([{ name: "x", cost: 2, sold: "yes" }, { cost: 1 }, null])).toEqual([
@@ -122,6 +131,10 @@ describe("helpers", () => {
     expect(itemGroup("Faded Glory Jean Shorts")).toBe("Shorts");
     expect(itemGroup("Nautica red quarter zip")).toBe("Sweaters & fleece");
     expect(itemGroup("Gap blue crewneck")).toBe("Hoodies & crewnecks");
+    expect(itemGroup("Gap tan sweater vest")).toBe("Sweaters & fleece");
+    expect(itemGroup("Nike red tee")).toBe("Shirts & tees");
+    expect(itemGroup("Pittsburgh Steelers jacket")).toBe("Other");
+    expect(itemGroup("Harvest festival hat")).toBe("Other");
   });
   it("continues her SKU numbering and builds a pasteable row", () => {
     expect(nextSku([{ sku: "0188" }, { sku: "0189" }, { sku: "" }] as InvItem[])).toBe("0190");
@@ -133,6 +146,20 @@ describe("helpers", () => {
     const s = inventoryToSales(items);
     expect(s).toHaveLength(4);
     expect(s[0]).toMatchObject({ title: "Blue waffle knit thermal", price: 12, date: "2026-09-13" });
+  });
+});
+
+describe("her sheet as pricing evidence", () => {
+  const sold = (name: string) => ({ name, sold: true, soldPrice: 20, soldDate: "2026-10-01" }) as InvItem;
+  const like = (itemType: string, names: string[]) => matchMySales(
+    { brand: "Dickies", brandTier: "mainstream", itemType, distinctiveFeatures: [], searchQuery: itemType }, inventoryToSales(names.map(sold)),
+  ).familyCount;
+  it("counts her pants for pants, and jackets with team names as jackets", () => {
+    expect(like("Work pants", ["Dickies carpenter pants", "Dickies khaki pants", "Levi's 501 jeans"])).toBe(2);
+    expect(like("Jacket", ["Pittsburgh Steelers jacket", "Gap tee"])).toBe(1);
+  });
+  it("still uses the group when the name has no garment word", () => {
+    expect(like("Long sleeve tee", ["Gap blue long sleeve"])).toBe(1);
   });
 });
 
