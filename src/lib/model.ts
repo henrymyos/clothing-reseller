@@ -124,7 +124,9 @@ export async function withModelFallback<T>(
       const kind = issueKind(e);
       if (!kind) throw e;
       lastError = e;
-      skipUntil.set(id, Date.now() + (kind === "tier" ? TIER_SKIP_MS : kind === "down" ? DOWN_SKIP_MS : RATE_SKIP_MS));
+      // Cut short by the deadline is no sign of a stall unless the model had at least half its usual time.
+      const cutShort = kind === "slow" && deadline - t < timeoutMs / 2;
+      if (!cutShort) skipUntil.set(id, Date.now() + (kind === "tier" ? TIER_SKIP_MS : kind === "down" ? DOWN_SKIP_MS : RATE_SKIP_MS));
       const where = isDirectModel(id) ? "Google's free tier" : "this AI Gateway tier";
       const why = kind === "tier" ? `unavailable on ${where}` : kind === "rate" ? "rate-limited" : kind === "down" ? `failed (${e instanceof Error ? e.message.slice(0, 120) : "error"})` : "timed out";
       console.warn(`${id} ${why} (${Date.now() - t}ms), trying next fallback`);
