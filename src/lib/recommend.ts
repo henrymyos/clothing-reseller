@@ -25,7 +25,7 @@ export function recommend(r: Report, sales: Sale[] = [], today: string, s: Setti
   const targetProfit = Math.max(3, round(med(sold.map((i) => i.profit!)) ?? 5));
 
   // 1. What to buy more of, and the most to pay for it.
-  const groups = r.groups.filter((g) => g.sold >= 5);
+  const groups = r.groups.filter((g) => g.sold >= 5 && (g.avgProfit ?? 0) > 0);
   const score = (g: (typeof groups)[number]) => (g.avgProfit ?? 0) * g.sellThrough / Math.max(1, g.medianDays ?? 1) ** 0.5;
   const ranked = [...groups].sort((a, b) => score(b) - score(a));
   for (const g of ranked.slice(0, 2)) {
@@ -72,8 +72,9 @@ export function recommend(r: Report, sales: Sale[] = [], today: string, s: Setti
     const counted = top.reduce((n, [, c]) => n + c, 0);
     if (counted >= 10) {
       const lead = top.slice(0, 2);
+      const rare = top.slice(2).filter(([, c]) => c <= 2).map(([k]) => k).slice(0, 3);
       const share = lead.reduce((n, [, c]) => n + c, 0) / counted;
-      out.push({ kind: "size", title: `Look for ${lead.map(([k]) => k).join(" and ")}`, detail: `${pct(share)} of your Depop sales were ${lead.map(([k, c]) => `${k} (${c})`).join(" or ")}. ${top.slice(-1)[0][1] <= 2 ? `${top.filter(([, c]) => c <= 2).map(([k]) => k).slice(0, 3).join(", ")} have only sold once or twice.` : ""}`.trim() });
+      out.push({ kind: "size", title: `Look for ${lead.map(([k]) => k).join(" and ")}`, detail: `${pct(share)} of your Depop sales were ${lead.map(([k, c]) => `${k} (${c})`).join(" or ")}. ${rare.length ? `${rare.join(", ")} ${rare.length === 1 ? "has" : "have"} only sold once or twice.` : ""}`.trim() });
     }
     const brands = new Map<string, number[]>();
     for (const x of sales) {
