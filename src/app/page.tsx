@@ -8,11 +8,12 @@ import {
   AGES, COLORS, CONDITIONS, DEFAULT_FEES, DEPARTMENTS, HASHTAG_BANK, MAX_COLORS, MAX_DESCRIPTION, MAX_HASHTAGS,
   MAX_STYLES, MEASUREMENT_FIELDS, MEASUREMENT_KINDS, SOURCES, STYLES,
   buildDescription, formatWeight, profit, shippedWeightOz,
-  type Condition, type MeasurementKind,
+  type MeasurementKind,
 } from "@/lib/depop";
 import { Card, Label, input } from "@/components/ui";
 import { inventoryToSales, nextSku, sheetRow, type InvItem } from "@/lib/inventory";
 import { readCopiedSku, readInventory, saveCopiedSku } from "@/lib/inventoryStore";
+import { draftFrom, readListing, saveListing, savePhotos, type Draft } from "@/lib/listing";
 import { readSales, type SalesStore } from "@/lib/salesStore";
 import { clearedMessage, whatWasCleared } from "@/lib/savedFlag";
 import { StyledPhotos } from "@/components/StyledPhotos";
@@ -24,23 +25,6 @@ import { parseManualComps, repriceWithManual } from "@/lib/pricing";
 type Status = "idle" | "loading" | "done" | "error";
 const MAX_PHOTOS = 6;
 const PHOTO_HINTS = ["Front", "Back", "Brand / size tag", "Care tag", "Flaw close-up", "Detail"];
-// Everything the seller can edit after the analysis. The Depop description is
-// rebuilt from these on every change, so the copied text always matches.
-type Draft = {
-  headline: string; sku: string; brand: string; size: string; condition: Condition; material: string;
-  flaws: string[]; measurementKind: MeasurementKind; measurements: Record<string, string>; hashtags: string[];
-  department: string; category: string; subcategory: string; colors: string[]; styles: string[];
-  age: string; source: string; price: string; weightOz: string;
-};
-
-function draftFrom(r: AnalyzeResponse, sku: string): Draft {
-  return {
-    headline: r.headline, sku, brand: r.brand, size: r.size, condition: r.condition, material: r.material,
-    flaws: r.visibleFlaws, measurementKind: r.measurementKind, measurements: {}, hashtags: r.hashtags,
-    department: r.department, category: r.category, subcategory: r.subcategory, colors: r.colors, styles: r.styles,
-    age: r.age, source: r.source, price: String(r.suggestedPrice), weightOz: String(Math.round(r.estimatedWeightOz)),
-  };
-}
 
 export default function Home() {
   const [photos, setPhotos] = useState<string[]>([]);
@@ -49,23 +33,29 @@ export default function Home() {
   const [result, setResult] = useState<AnalyzeResponse | null>(null);
   const [draft, setDraft] = useState<Draft | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [runId, setRunId] = useState(0); // remounts the results (and their profit inputs) per analysis
+  const [runId, setRunId] = useState(0); // remounts the results per analysis
   const [sales, setSales] = useState<SalesStore | null>(null);
   const [inventory, setInventory] = useState<InvItem[]>([]);
   const [preparing, setPreparing] = useState(false); // resizing / converting picked photos
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const [restored, setRestored] = useState(false); // nothing is saved before the saved listing was read
 
   const [cleared, setCleared] = useState<string | null>(null);
 
   // Her Depop sales and inventory sheet live only in this browser; they're loaded on My shop.
   // If the browser wiped them, say so — prices would otherwise quietly stop using her sales.
   useEffect(() => {
-    const orders = readSales(), inv = readInventory();
+    const orders = readSales(), inv = readInventory(), saved = readListing();
     /* eslint-disable react-hooks/set-state-in-effect */
     setSales(orders); setInventory(inv?.items ?? []);
+    setPhotos(saved.photos); setNotes(saved.notes); setResult(saved.result); setDraft(saved.draft);
+    if (saved.result) setStatus("done");
+    setRestored(true);
     /* eslint-enable react-hooks/set-state-in-effect */
     void whatWasCleared({ inventory: !!inv, sales: !!orders }).then((c) => setCleared(clearedMessage(c)));
   }, []);
+  useEffect(() => { if (restored) savePhotos(photos); }, [restored, photos]);
+  useEffect(() => { if (restored) saveListing({ notes, result, draft }); }, [restored, notes, result, draft]);
   // Without a Depop sales export, the sold items in her inventory sheet price new listings.
   const pricingSales = sales?.sales ?? (inventory.length ? inventoryToSales(inventory) : undefined);
   async function addFiles(files: FileList) {
@@ -111,9 +101,10 @@ export default function Home() {
         throw new Error(res.status === 413 ? "Those photos are too large together — try fewer or smaller photos." : text.slice(0, 160) || `Request failed (${res.status})`);
       }
       if (!res.ok) throw new Error(data.error || "Analysis failed");
+      const next = draftFrom(data, photos, draft, () => nextSku(inventory, readCopiedSku()));
+      saveListing({ notes, result: data, draft: next }); // here too: she may be on My shop by now
       setResult(data);
-      // A re-analysis is the same item, so it keeps its SKU.
-      setDraft(draftFrom(data, draft?.sku ?? nextSku(inventory, readCopiedSku())));
+      setDraft(next);
       setRunId((n) => n + 1);
       setStatus("done");
     } catch (e) {
@@ -229,19 +220,13 @@ export default function Home() {
 function Results({ result, draft, setDraft }: { result: AnalyzeResponse; draft: Draft; setDraft: (d: Draft) => void }) {
   const set = <K extends keyof Draft>(k: K, v: Draft[K]) => setDraft({ ...draft, [k]: v });
   const description = useMemo(() => buildDescription(draft), [draft]);
-  const [cost, setCost] = useState("");
-  const [boosted, setBoosted] = useState(true); // she boosts most listings
-  const [sheetName, setSheetName] = useState(`${result.brand && !/unbranded|unknown/i.test(result.brand) ? `${result.brand} ` : ""}${result.colors[0]?.toLowerCase() ?? ""} ${result.itemType.toLowerCase()}`.replace(/\s+/g, " ").trim());
-  const [sellerPaysShipping, setSellerPaysShipping] = useState(false);
-  const [shippingCost, setShippingCost] = useState("");
   const [fees, setFees] = useState(DEFAULT_FEES);
-  // Depop prices she looked up herself; once applied they re-price like her own sales.
-  const [manualText, setManualText] = useState("");
-  const [manual, setManual] = useState<number[]>([]);
+  const { cost, boosted, sellerPaysShipping, shippingCost, sheetName, manual } = draft;
+  const [manualText, setManualText] = useState(manual.join(", "));
   const parsedManual = parseManualComps(manualText);
   const shown = manual.length ? repriceWithManual(result, manual) : { suggested: result.suggestedPrice, low: result.priceLow, high: result.priceHigh, basis: result.priceBasis, reasoning: result.priceReasoning };
-  const applyManual = () => { setManual(parsedManual.prices); set("price", String(repriceWithManual(result, parsedManual.prices).suggested)); };
-  const clearManual = () => { setManual([]); setManualText(""); set("price", String(result.suggestedPrice)); };
+  const applyManual = () => setDraft({ ...draft, manual: parsedManual.prices, price: String(repriceWithManual(result, parsedManual.prices).suggested) });
+  const clearManual = () => { setManualText(""); setDraft({ ...draft, manual: [], price: String(result.suggestedPrice) }); };
   const price = Number(draft.price) || 0;
   const money = profit({ price, cost: Number(cost) || 0, boosted, sellerPaysShipping, shippingCost: Number(shippingCost) || 0, fees });
   const shipOz = shippedWeightOz(Number(draft.weightOz) || 0);
@@ -430,13 +415,13 @@ function Results({ result, draft, setDraft }: { result: AnalyzeResponse; draft: 
           </div>
           <label>
             <span className="font-medium">What you paid ($)</span>
-            <input inputMode="decimal" placeholder="0" value={cost} onChange={(e) => setCost(e.target.value)} className={`${input} mt-1`} />
+            <input inputMode="decimal" placeholder="0" value={cost} onChange={(e) => set("cost", e.target.value)} className={`${input} mt-1`} />
           </label>
           <div className="space-y-2 pt-1">
-            <label className="flex items-center gap-2"><input type="checkbox" checked={boosted} onChange={(e) => setBoosted(e.target.checked)} /> Boosted listing</label>
-            <label className="flex items-center gap-2"><input type="checkbox" checked={sellerPaysShipping} onChange={(e) => setSellerPaysShipping(e.target.checked)} /> I pay shipping</label>
+            <label className="flex items-center gap-2"><input type="checkbox" checked={boosted} onChange={(e) => set("boosted", e.target.checked)} /> Boosted listing</label>
+            <label className="flex items-center gap-2"><input type="checkbox" checked={sellerPaysShipping} onChange={(e) => set("sellerPaysShipping", e.target.checked)} /> I pay shipping</label>
             {sellerPaysShipping && (
-              <input aria-label="Label cost" inputMode="decimal" placeholder="Label cost $" value={shippingCost} onChange={(e) => setShippingCost(e.target.value)} className={input} />
+              <input aria-label="Label cost" inputMode="decimal" placeholder="Label cost $" value={shippingCost} onChange={(e) => set("shippingCost", e.target.value)} className={input} />
             )}
           </div>
         </div>
@@ -464,7 +449,7 @@ function Results({ result, draft, setDraft }: { result: AnalyzeResponse; draft: 
           <p className="mt-0.5 text-xs text-muted">Copies a row — click the first empty cell in the SOLD? column of your sheet and paste.</p>
           <div className="mt-2 flex gap-2">
             <input value={draft.sku} onChange={(e) => set("sku", e.target.value)} placeholder="SKU" className={`${input.replace("w-full ", "")} w-20 shrink-0`} aria-label="SKU" />
-            <input value={sheetName} onChange={(e) => setSheetName(e.target.value)} className={input} aria-label="Name for your sheet" />
+            <input value={sheetName} onChange={(e) => set("sheetName", e.target.value)} className={input} aria-label="Name for your sheet" />
             <CopyButton primary label="Copy row" onCopied={() => saveCopiedSku(draft.sku)} text={sheetRow({ sku: draft.sku, name: sheetName, cost, listPrice: draft.price, date: new Date() })} />
           </div>
         </div>

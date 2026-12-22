@@ -1,0 +1,69 @@
+// The listing she is working on: her edits on top of the analysis, and a copy in
+// this tab so opening My shop, or a phone reloading the tab, doesn't throw it away.
+import type { AnalyzeResponse } from "@/lib/schema";
+import type { Condition, MeasurementKind } from "@/lib/depop";
+
+// Everything the seller can edit after the analysis. The Depop description is
+// rebuilt from these on every change, so the copied text always matches.
+export type Draft = {
+  headline: string; sku: string; brand: string; size: string; condition: Condition; material: string;
+  flaws: string[]; measurementKind: MeasurementKind; measurements: Record<string, string>; hashtags: string[];
+  department: string; category: string; subcategory: string; colors: string[]; styles: string[];
+  age: string; source: string; price: string; weightOz: string;
+  sheetName: string; cost: string; boosted: boolean; sellerPaysShipping: boolean; shippingCost: string;
+  manual: number[];     // Depop prices she looked up herself; once applied they re-price like her own sales
+  photoMarks: string[]; // which photos were analyzed, to tell a re-analysis from a new item
+};
+
+const photoMark = (p: string) => `${p.length}:${p.slice(-32)}`;
+
+/**
+ * The editable fields for a fresh analysis. Analyzing again with at least one of the
+ * same photos is the same item: it keeps its SKU and what only she knows
+ * (measurements, cost, shipping). All-new photos are a new item and keep nothing,
+ * so one item's measurements never land in another's description.
+ */
+export function draftFrom(r: AnalyzeResponse, photos: string[], prev: Draft | null, newSku: () => string): Draft {
+  const photoMarks = photos.map(photoMark);
+  const same = prev?.photoMarks.some((m) => photoMarks.includes(m)) ? prev : null;
+  const measured = same && Object.values(same.measurements).some((v) => v.trim()) ? same : null;
+  const brand = r.brand && !/unbranded|unknown/i.test(r.brand) ? `${r.brand} ` : "";
+  return {
+    headline: r.headline, sku: same?.sku ?? newSku(), brand: r.brand, size: r.size, condition: r.condition, material: r.material,
+    flaws: r.visibleFlaws, hashtags: r.hashtags,
+    measurementKind: measured?.measurementKind ?? r.measurementKind, measurements: measured?.measurements ?? {},
+    department: r.department, category: r.category, subcategory: r.subcategory, colors: r.colors, styles: r.styles,
+    age: r.age, source: r.source, price: String(r.suggestedPrice), weightOz: String(Math.round(r.estimatedWeightOz)),
+    sheetName: `${brand}${r.colors[0]?.toLowerCase() ?? ""} ${r.itemType.toLowerCase()}`.replace(/\s+/g, " ").trim(),
+    cost: same?.cost ?? "", boosted: same?.boosted ?? true, // she boosts most listings
+    sellerPaysShipping: same?.sellerPaysShipping ?? false, shippingCost: same?.shippingCost ?? "",
+    manual: [], photoMarks,
+  };
+}
+
+// sessionStorage, not localStorage: photos are ~1 MB and must not crowd out her saved
+// inventory. Bump the version when Draft or AnalyzeResponse changes shape.
+const LISTING_KEY = "snaplist.listing.v1";
+const PHOTOS_KEY = "snaplist.listing.photos.v1"; // apart, so typing doesn't rewrite the photos
+
+export type Listing = { notes: string; result: AnalyzeResponse | null; draft: Draft | null };
+
+function put(key: string, v: unknown) {
+  try { sessionStorage.setItem(key, JSON.stringify(v)); }
+  catch { try { sessionStorage.removeItem(key); } catch { /* storage blocked */ } } // full: no copy beats a stale one
+}
+export const saveListing = (v: Listing) => put(LISTING_KEY, v);
+export const savePhotos = (photos: string[]) => put(PHOTOS_KEY, photos);
+
+function get(key: string) {
+  try { return JSON.parse(sessionStorage.getItem(key) || "null"); } catch { return null; }
+}
+export function readListing(): Listing & { photos: string[] } {
+  const v = get(LISTING_KEY), photos = get(PHOTOS_KEY);
+  const whole = !!v?.result && !!v?.draft;
+  return {
+    notes: typeof v?.notes === "string" ? v.notes : "",
+    result: whole ? v.result : null, draft: whole ? v.draft : null,
+    photos: Array.isArray(photos) ? photos.filter((p) => typeof p === "string") : [],
+  };
+}
