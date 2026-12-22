@@ -69,6 +69,20 @@ describe("model fallback without a Google key (as before)", () => {
     expect(issueKind(await late)).toBe("slow");
   });
 
+  it("doesn't skip a model next time when the deadline, not the model, cut its call short", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    const firstTriedAfter = async (ms: number) => {
+      resetModelSkips();
+      await withModelFallback(async () => {
+        vi.setSystemTime(Date.now() + ms);
+        throw new DOMException("The operation was aborted due to timeout", "TimeoutError");
+      }, { deadline: Date.now() + ms }).catch(() => {});
+      return withModelFallback(async (_m, _s, id) => id);
+    };
+    expect(await firstTriedAfter(3_000)).toBe(PRIMARY_MODEL);
+    expect(await firstTriedAfter(18_000)).toBe(FALLBACK_MODELS[0]); // long enough to call it stalled
+  });
+
   it("moves on when a model is retired or its provider is down", async () => {
     const tried: string[] = [];
     const out = await withModelFallback(async (m, _s, id) => {
