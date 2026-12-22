@@ -10,6 +10,10 @@ import { explainPrice, finalPrice, priceAnchor, type PriceBasis } from "@/lib/pr
 import { PRICE_CHECK_SKIPPED, compsNote, friendlyError, modelNotice, searchNotice } from "@/lib/notices";
 
 export const maxDuration = 60;
+// Reading the photos must leave room for the Depop search (12 s at most), and re-pricing
+// for the reply: past 60 s the platform cuts the request off and a finished listing is lost.
+const READ_BY_MS = 43_000;
+const PRICE_BY_MS = 56_000;
 
 const MAX_PHOTOS = 6;
 const PHOTO_DATA_URL = /^data:image\/(jpeg|png|webp);base64,/;
@@ -30,6 +34,7 @@ Keywords come only from her word bank: ${HASHTAG_BANK.join(", ")}. List EVERY ba
 Write first lines like these, but work in more of the words a buyer would actually search for this exact piece — always at least two style words (indie, skater, surfer, grunge, y2k, vintage, preppy, cottagecore, granola, workwear, casual…) plus fit, era, fabric or item synonyms — while keeping it readable. If the seller's notes describe the item, use them as facts but still write a fuller, keyword-rich first line.`;
 
 export async function POST(req: NextRequest) {
+  const started = Date.now();
   // 60 items an hour is far more than she'd ever list; a script would hit it fast.
   if (rateLimited(clientIp(req.headers), 60, 60 * 60 * 1000)) {
     return NextResponse.json({ error: "Too many items analyzed in the last hour — try again in a bit." }, { status: 429 });
@@ -81,7 +86,7 @@ export async function POST(req: NextRequest) {
           },
         ],
       }),
-      { onModel }
+      { onModel, deadline: started + READ_BY_MS }
     );
     // Every fitting bank word, ranked (the model's picks plus words the item itself
     // implies); the top 5 are the hashtags — always exactly 5 — and the rest are
@@ -153,7 +158,7 @@ ${mineBlock}
 ${compsBlock}
 Return the final range and suggested price in USD, citing her sales when they exist.`,
           }),
-          { timeoutMs: 12_000, onModel }
+          { timeoutMs: 12_000, onModel, deadline: started + PRICE_BY_MS }
         );
         const a = priceAnchor(mySales, comps);
         const p = finalPrice(pricing.suggestedPrice, pricing.priceLow, pricing.priceHigh, a, analysis.condition);
