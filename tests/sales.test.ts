@@ -78,6 +78,12 @@ describe("matchMySales", () => {
     expect(matches("Carhartt", ["Vintage Carhartt hoodie", "Nike hoodie"])).toEqual(["Vintage Carhartt hoodie"]);
     expect(matches("Ralph Lauren", ["Polo Ralph Lauren hoodie"])).toHaveLength(1);
     expect(matches("Gap", ["Big Apple hoodie"])).toEqual([]);
+    // The title's first word can stand for a longer brand name...
+    for (const [brand, title] of [["Adidas Originals", "Adidas blue hoodie"], ["Carhartt WIP", "Carhartt hoodie"], ["L.L. Bean", "LL Bean hoodie"], ["H&M", "H&M hoodie"], ["Nike", "NikeSB hoodie"]])
+      expect(matches(brand, [title]), title).toHaveLength(1);
+    // ...but not when it's a word many brands share, or just letters inside the name.
+    for (const [brand, title] of [["Tommy Hilfiger", "Tommy Bahama hoodie"], ["New Balance", "New York Yankees hoodie"], ["American Eagle", "American Apparel hoodie"], ["The North Face", "The Limited hoodie"], ["Adidas", "A blue hoodie"], ["Uniqlo", "Ni hoodie"]])
+      expect(matches(brand, [title]), title).toEqual([]);
   });
   it("trusts the recorded brand over a brand word in the title", () => {
     const sale = (title: string, brand: string): Sale => ({ title, brand, category: "", size: "", price: 20, date: "2026-10-01" });

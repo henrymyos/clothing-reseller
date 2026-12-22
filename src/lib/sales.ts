@@ -5,7 +5,7 @@
 // dropped before anything is stored or sent. Stored on her device only.
 
 import type { Analysis } from "@/lib/schema";
-import { brandMatches, designMatch, designWords, garmentFamily, median, needsBrandMatch, titleHasBrand } from "@/lib/comps";
+import { brandMatches, designMatch, designWords, garmentFamily, median, needsBrandMatch, normBrand, titleHasBrand } from "@/lib/comps";
 
 export type Sale = { title: string; brand: string; category: string; size: string; price: number; date: string };
 
@@ -131,6 +131,16 @@ export type MySales = {
   total: number;
 };
 
+// First words that many brands share, so alone they don't name one: Tommy Hilfiger isn't Tommy Bahama.
+const SHARED_FIRST_WORD = /^(the|new|old|american|tommy|north|under|urban|free|banana|calvin|kate|michael|saint|vintage)$/;
+
+// The title opens with the brand, or with enough of it to tell ("Adidas track jacket" is Adidas Originals).
+function titleStartsWithBrand(title: string, brand: string): boolean {
+  const b = normBrand(brand), first = normBrand(title.split(" ")[0]);
+  if (b.length > 2 && normBrand(title).startsWith(b)) return true;
+  return first.length > 2 && !SHARED_FIRST_WORD.test(first) && b.startsWith(first);
+}
+
 // Same rules as the Depop comps: same garment family, same brand for real
 // brands, shared design for blanks — plus her own brand when it matches.
 export function matchMySales(target: Pick<Analysis, "brand" | "brandTier" | "itemType" | "distinctiveFeatures" | "searchQuery">, sales: Sale[]): MySales {
@@ -141,7 +151,7 @@ export function matchMySales(target: Pick<Analysis, "brand" | "brandTier" | "ite
     return fam === "other" || f === fam;
   });
   const scored: SaleMatch[] = sameFamily.map((s) => {
-    const brandOk = brandMatches(target.brand, s.brand) || brandMatches(target.brand, s.title.split(" ")[0] ?? "")
+    const brandOk = brandMatches(target.brand, s.brand) || titleStartsWithBrand(s.title, target.brand)
       // A recorded brand beats a word later in the title: a Nike "Super Bowl Champion" tee isn't Champion.
       || (NO_BRAND.test(s.brand.trim()) && titleHasBrand(s.title, target.brand));
     const design = designMatch(keyWords, `${s.title} ${s.brand}`);
