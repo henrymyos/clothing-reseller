@@ -45,6 +45,16 @@ describe("recommendations", () => {
   it("stays quiet with too little history", () => {
     expect(recommend(analyzeInventory(items.slice(0, 3), "2026-10-04"), [], "2026-10-04")).toEqual([]);
   });
+  it("never says to buy more of something that loses money", () => {
+    const losers = Array.from({ length: 6 }, (_, i) => item({ sku: `P${i}`, name: "Polo shirt", cost: 9, sold: true, soldDate: "2026-09-10", soldPrice: 8, revenue: 6.5 }));
+    const out = recommend(analyzeInventory([...items, ...losers], "2026-10-04"), sales, "2026-10-04");
+    expect(out.filter((x) => x.kind === "buy").map((x) => x.title)).toEqual(["Buy more thermals & henleys"]);
+  });
+  it("doesn't call a size it recommends a rare one", () => {
+    const two = [...sales.slice(0, 8), ...sales.slice(8, 10)]; // 8 L, 2 M
+    expect(recommend(r, two, "2026-10-04").find((x) => x.kind === "size")!.detail).not.toMatch(/once or twice/);
+    expect(of("size")[0].detail).toMatch(/XXS has only sold once or twice/);
+  });
   it("normalises sizes", () => {
     expect(normSize("Men's M")).toBe("M");
     expect(normSize("xl")).toBe("XL");

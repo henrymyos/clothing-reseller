@@ -2,7 +2,8 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { analyzeInventory, importInventory, reportCsv, type ItemCalc, type Report } from "@/lib/inventory";
-import { importSalesCsv, type Sale } from "@/lib/sales";
+import { median } from "@/lib/comps";
+import { importSalesCsv, NO_BRAND, type Sale } from "@/lib/sales";
 import { readSales, saveSales, type SalesStore } from "@/lib/salesStore";
 import { normSize, recommend, type Rec } from "@/lib/recommend";
 import { clearedMessage, rememberSaved, whatWasCleared } from "@/lib/savedFlag";
@@ -194,13 +195,13 @@ function DepopOrders({ sales }: { sales: Sale[] }) {
   const [limit, setLimit] = useState(15);
   const sorted = useMemo(() => [...sales].sort((a, b) => b.date.localeCompare(a.date)), [sales]);
   const prices = sales.map((x) => x.price).sort((a, b) => a - b);
-  const mid = prices[Math.floor(prices.length / 2)] ?? 0;
+  const mid = prices.length ? median(prices) : 0;
   const total = prices.reduce((a, b) => a + b, 0);
   const sizes = new Map<string, number>();
   for (const x of sales) { const z = normSize(x.size); if (z) sizes.set(z, (sizes.get(z) ?? 0) + 1); }
   const sizeList = [...sizes].sort((a, b) => b[1] - a[1]);
   const brands = new Map<string, number[]>();
-  for (const x of sales) if (x.brand && !/^(other)$/i.test(x.brand)) brands.set(x.brand, [...(brands.get(x.brand) ?? []), x.price]);
+  for (const x of sales) if (!NO_BRAND.test(x.brand.trim())) brands.set(x.brand, [...(brands.get(x.brand) ?? []), x.price]);
   const brandList = [...brands].sort((a, b) => b[1].length - a[1].length).slice(0, 10);
   const dated = sorted.filter((x) => x.date);
   const range = dated.length ? `${shortDate(dated[dated.length - 1].date)} – ${shortDate(dated[0].date)}` : "";
@@ -221,7 +222,7 @@ function DepopOrders({ sales }: { sales: Sale[] }) {
         <Card>
           <Label>Top brands</Label>
           <ul className="mt-2 space-y-1 text-sm">
-            {brandList.map(([b, p]) => <li key={b} className="flex justify-between gap-3"><span className="truncate">{b}</span><span className="shrink-0 text-muted">{p.length} sold · ~{usd([...p].sort((x, y) => x - y)[Math.floor(p.length / 2)], 0)}</span></li>)}
+            {brandList.map(([b, p]) => <li key={b} className="flex justify-between gap-3"><span className="truncate">{b}</span><span className="shrink-0 text-muted">{p.length} sold · ~{usd(median([...p].sort((x, y) => x - y)), 0)}</span></li>)}
           </ul>
         </Card>
       </div>
