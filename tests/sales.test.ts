@@ -79,10 +79,15 @@ describe("matchMySales", () => {
     expect(matches("Ralph Lauren", ["Polo Ralph Lauren hoodie"])).toHaveLength(1);
     expect(matches("Gap", ["Big Apple hoodie"])).toEqual([]);
     // The title's first word can stand for a longer brand name...
-    for (const [brand, title] of [["Adidas Originals", "Adidas blue hoodie"], ["Carhartt WIP", "Carhartt hoodie"], ["L.L. Bean", "LL Bean hoodie"], ["H&M", "H&M hoodie"], ["Nike", "NikeSB hoodie"]])
+    for (const [brand, title] of [["Adidas Originals", "Adidas blue hoodie"], ["Carhartt WIP", "Carhartt hoodie"], ["L.L. Bean", "LL Bean hoodie"], ["H&M", "H&M hoodie"], ["Nike", "NikeSB hoodie"], ["Levi's", "Levis hoodie"],
+      // ...and so can its last words, which is how sellers often write it.
+      ["The North Face", "North Face hoodie"], ["Polo Ralph Lauren", "Ralph Lauren hoodie"], ["Brooks Brothers", "Brooks Brothers hoodie"], ["White House Black Market", "White House Black Market hoodie"]])
       expect(matches(brand, [title]), title).toHaveLength(1);
     // ...but not when it's a word many brands share, or just letters inside the name.
-    for (const [brand, title] of [["Tommy Hilfiger", "Tommy Bahama hoodie"], ["New Balance", "New York Yankees hoodie"], ["American Eagle", "American Apparel hoodie"], ["The North Face", "The Limited hoodie"], ["Adidas", "A blue hoodie"], ["Uniqlo", "Ni hoodie"]])
+    for (const [brand, title] of [["Tommy Hilfiger", "Tommy Bahama hoodie"], ["New Balance", "New York Yankees hoodie"], ["American Eagle", "American Apparel hoodie"], ["The North Face", "The Limited hoodie"], ["Adidas", "A blue hoodie"], ["Uniqlo", "Ni hoodie"],
+      ["Brooks Brothers", "Brooks running hoodie"], ["White House Black Market", "White Sox hoodie"],
+      // A longer word that only begins like the brand, or a short one the brand begins with.
+      ["Champion", "Championship hoodie"], ["Coach", "Coaches hoodie"], ["Lee", "Leeds hoodie"], ["Carhartt", "Car show hoodie"]])
       expect(matches(brand, [title]), title).toEqual([]);
   });
   it("trusts the recorded brand over a brand word in the title", () => {

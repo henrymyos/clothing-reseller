@@ -33,7 +33,7 @@ export type ParsedListing = {
 
 const DEPTS = /(Men's|Women's|Boys'|Girls'|Kids'|Unisex)/;
 const CONDITION = /(Brand new|Like new|Excellent condition|Good condition|Fair condition)/;
-const COLOR_WORDS = new Set([...COLORS.map((c) => c.toLowerCase()), "and", "multi", "beige", "charcoal", "olive", "teal", "lilac", "mustard", "maroon"]);
+export const COLOR_WORDS = new Set([...COLORS.map((c) => c.toLowerCase()), "and", "multi", "beige", "charcoal", "olive", "teal", "lilac", "mustard", "maroon"]);
 
 // Read Depop's structured product line. Returns null when there's no USD price
 // on it (UK listings show £, and some pages only render "Loading…").
@@ -136,7 +136,7 @@ export function designWords(a: Pick<Analysis, "brand" | "itemType" | "distinctiv
   const words = normWords(`${a.distinctiveFeatures.join(" ")} ${a.searchQuery}`).filter((w) => w.length > 2 && !STOP.has(w) && !skip.has(w));
   return [...new Set(words)];
 }
-function normWords(s: string): string[] {
+export function normWords(s: string): string[] {
   return s.toLowerCase().replace(/[^a-z0-9\s]/g, " ").split(/\s+/).filter(Boolean);
 }
 

@@ -5,7 +5,7 @@
 // dropped before anything is stored or sent. Stored on her device only.
 
 import type { Analysis } from "@/lib/schema";
-import { brandMatches, designMatch, designWords, garmentFamily, median, needsBrandMatch, normBrand, titleHasBrand } from "@/lib/comps";
+import { COLOR_WORDS, brandMatches, designMatch, designWords, garmentFamily, median, needsBrandMatch, normWords, titleHasBrand } from "@/lib/comps";
 
 export type Sale = { title: string; brand: string; category: string; size: string; price: number; date: string };
 
@@ -132,13 +132,22 @@ export type MySales = {
 };
 
 // First words that many brands share, so alone they don't name one: Tommy Hilfiger isn't Tommy Bahama.
-const SHARED_FIRST_WORD = /^(the|new|old|american|tommy|north|under|urban|free|banana|calvin|kate|michael|saint|vintage)$/;
+// Colours count too: a White Sox tee isn't White House Black Market.
+// shortcut: a hand-kept list, add a word when two resale brands turn out to share it.
+const SHARED_FIRST_WORD = /^(the|new|old|american|tommy|north|under|urban|free|banana|calvin|kate|michael|saint|vintage|brooks|alexander|christian|cotton|golden|jack|john|johnny|marc|paul|peter|stone|universal)$/;
 
-// The title opens with the brand, or with enough of it to tell ("Adidas track jacket" is Adidas Originals).
+// "L.L. Bean" -> l, ll, llbean: a name can be spaced differently and still has to end where a word ends.
+const openings = (words: string[]) => words.map((_, i) => words.slice(0, i + 1).join(""));
+
+// The title opens with the brand, or with enough of it to tell: its first word ("Adidas track
+// jacket" is Adidas Originals) or its last two or more ("Ralph Lauren shirt" is Polo Ralph Lauren).
 function titleStartsWithBrand(title: string, brand: string): boolean {
-  const b = normBrand(brand), first = normBrand(title.split(" ")[0]);
-  if (b.length > 2 && normBrand(title).startsWith(b)) return true;
-  return first.length > 2 && !SHARED_FIRST_WORD.test(first) && b.startsWith(first);
+  const words = (s: string) => normWords(s.replace(/&/g, " and "));
+  const b = words(brand);
+  const t = openings(words(title.replace(/([a-z])([A-Z])/g, "$1 $2"))); // "NikeSB" is Nike SB
+  if (b.some((_, i) => (i === 0 || b.length - i > 1) && t.includes(b.slice(i).join("")))) return true;
+  const first = t[0] ?? "";
+  return first.length > 2 && !SHARED_FIRST_WORD.test(first) && !COLOR_WORDS.has(first) && openings(b).includes(first);
 }
 
 // Same rules as the Depop comps: same garment family, same brand for real
