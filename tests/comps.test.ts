@@ -44,6 +44,11 @@ describe("garment families", () => {
       ["Cargo shorts", "shorts"], ["Carhartt cargo shorts size 32", "shorts"], ["Fleece joggers", "trousers"],
       ["Sweater dress", "dress"], ["T-shirt dress", "dress"], ["Knit skirt", "skirt"],
       ["Dress shirt", "shirt"], ["Dress pants", "trousers"], ["Denim pants", "jeans"], ["Cargo pants", "trousers"],
+      // Sizes, colours and conditions after the garment don't hide it.
+      ["Fleece joggers size M", "trousers"], ["Sweater dress in black", "dress"], ["Nike fleece joggers mens M", "trousers"],
+      ["Knit skirt (NWT)", "skirt"], ["Dress shirt size L", "shirt"], ["Denim pants size 32", "jeans"],
+      // The second half of a pair isn't the garment.
+      ["Jeans & pants Levi's 501", "jeans"], ["Hoodie and joggers set size M", "hoodie"], ["Jacket with pants", "jacket"],
     ]) expect(garmentFamily(name), name).toBe(family);
   });
 });
