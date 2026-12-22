@@ -143,9 +143,16 @@ describe("helpers", () => {
     expect(itemGroup("Nike red tee")).toBe("Shirts & tees");
     expect(itemGroup("Pittsburgh Steelers jacket")).toBe("Other");
     expect(itemGroup("Harvest festival hat")).toBe("Other");
+    expect(itemGroup("Champion gray fleece joggers")).toBe("Jeans & pants");
+    expect(itemGroup("Old Navy knit shorts")).toBe("Shorts");
+    expect(itemGroup("Hanes black crewneck tee")).toBe("Shirts & tees");
+    expect(itemGroup("Columbia fleece jacket")).toBe("Sweaters & fleece");
   });
   it("continues her SKU numbering and builds a pasteable row", () => {
     expect(nextSku([{ sku: "0188" }, { sku: "0189" }, { sku: "" }] as InvItem[])).toBe("0190");
+    // Listed since the last import: count on from the row she copied, never backwards.
+    expect(nextSku([{ sku: "0189" }] as InvItem[], "0190")).toBe("0191");
+    expect(nextSku([{ sku: "0195" }] as InvItem[], "0190")).toBe("0196");
     expect(sheetRow({ sku: "0190", name: "Gap henley", cost: "3.2", listPrice: "16", date: new Date(2026, 9, 4) }))
       .toBe("FALSE\t0190\tGap henley\t3.20\t\t10/4/2026\t16.00");
   });
