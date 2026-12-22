@@ -13,7 +13,7 @@ import {
 import { Card, Label, input } from "@/components/ui";
 import { inventoryToSales, nextSku, sheetRow, type InvItem } from "@/lib/inventory";
 import { readCopiedSku, readInventory, saveCopiedSku } from "@/lib/inventoryStore";
-import { draftFrom, readListing, saveListing, savePhotos, type Draft } from "@/lib/listing";
+import { draftFrom, readListing, runningAnalysis, saveListing, savePhotos, startAnalysis, type Analyzed, type Draft } from "@/lib/listing";
 import { readSales, type SalesStore } from "@/lib/salesStore";
 import { clearedMessage, whatWasCleared } from "@/lib/savedFlag";
 import { StyledPhotos } from "@/components/StyledPhotos";
@@ -42,6 +42,22 @@ export default function Home() {
 
   const [cleared, setCleared] = useState<string | null>(null);
 
+  // Shows an analysis on this page, whether it was started here or before she opened My shop.
+  async function follow(run: Promise<Analyzed>) {
+    setStatus("loading");
+    setError(null);
+    try {
+      const done = await run;
+      setResult(done.result);
+      setDraft(done.draft);
+      setRunId((n) => n + 1);
+      setStatus("done");
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Something went wrong");
+      setStatus("error");
+    }
+  }
+
   // Her Depop sales and inventory sheet live only in this browser; they're loaded on My shop.
   // If the browser wiped them, say so — prices would otherwise quietly stop using her sales.
   useEffect(() => {
@@ -50,6 +66,8 @@ export default function Home() {
     setSales(orders); setInventory(inv?.items ?? []);
     setPhotos(saved.photos); setNotes(saved.notes); setResult(saved.result); setDraft(saved.draft);
     if (saved.result) setStatus("done");
+    const run = runningAnalysis();
+    if (run) void follow(run); // she left for My shop and came back before it finished
     setRestored(true);
     /* eslint-enable react-hooks/set-state-in-effect */
     void whatWasCleared({ inventory: !!inv, sales: !!orders }).then((c) => setCleared(clearedMessage(c)));
@@ -83,11 +101,9 @@ export default function Home() {
     setError(messages.length ? messages.join(" ") : null);
   }
 
-  async function analyze() {
+  function analyze() {
     if (!photos.length) return;
-    setStatus("loading");
-    setError(null);
-    try {
+    void follow(startAnalysis(async () => {
       const res = await fetch("/api/analyze", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -101,16 +117,8 @@ export default function Home() {
         throw new Error(res.status === 413 ? "Those photos are too large together — try fewer or smaller photos." : text.slice(0, 160) || `Request failed (${res.status})`);
       }
       if (!res.ok) throw new Error(data.error || "Analysis failed");
-      const next = draftFrom(data, photos, draft, () => nextSku(inventory, readCopiedSku()));
-      saveListing({ notes, result: data, draft: next }); // here too: she may be on My shop by now
-      setResult(data);
-      setDraft(next);
-      setRunId((n) => n + 1);
-      setStatus("done");
-    } catch (e) {
-      setError(e instanceof Error ? e.message : "Something went wrong");
-      setStatus("error");
-    }
+      return { result: data, draft: draftFrom(data, photos, draft, () => nextSku(inventory, readCopiedSku())) };
+    }));
   }
 
   function startOver() {

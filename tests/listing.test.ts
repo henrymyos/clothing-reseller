@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { draftFrom, readListing, saveListing, savePhotos } from "@/lib/listing";
+import { draftFrom, readListing, runningAnalysis, saveListing, savePhotos, startAnalysis, type Analyzed } from "@/lib/listing";
 import type { AnalyzeResponse } from "@/lib/schema";
 
 const result = {
@@ -47,6 +47,24 @@ describe("the listing kept in this tab", () => {
   it("drops the old photos when the new ones don't fit", () => {
     savePhotos([front]); savePhotos(["x".repeat(6000)]);
     expect(readListing().photos).toEqual([]);
+  });
+  it("lets a page opened mid-analysis wait for the same result, and keeps notes typed meanwhile", async () => {
+    const draft = draftFrom(result, [front], null, () => "41");
+    let finish!: (v: Analyzed) => void;
+    const run = startAnalysis(() => new Promise((resolve) => { finish = resolve; }));
+    expect(runningAnalysis()).toBe(run);
+    saveListing({ notes: "small stain", result: null, draft: null });
+    finish({ result, draft });
+    expect(await run).toEqual({ result, draft });
+    expect(readListing()).toMatchObject({ notes: "small stain", result, draft });
+    expect(runningAnalysis()).toBeNull();
+  });
+  it("leaves the saved listing alone when an analysis fails", async () => {
+    const draft = draftFrom(result, [front], null, () => "41");
+    saveListing({ notes: "", result, draft });
+    await expect(startAnalysis(() => Promise.reject(new Error("boom")))).rejects.toThrow("boom");
+    expect(readListing()).toMatchObject({ result, draft });
+    expect(runningAnalysis()).toBeNull();
   });
   it("reads nothing, a corrupt copy or blocked storage as an empty form", () => {
     expect(readListing()).toEqual(empty);

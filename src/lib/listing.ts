@@ -67,3 +67,18 @@ export function readListing(): Listing & { photos: string[] } {
     photos: Array.isArray(photos) ? photos.filter((p) => typeof p === "string") : [],
   };
 }
+
+// The analysis in flight. Kept here, not in the page: opening My shop unmounts the page, and
+// the one she comes back to has to wait for this same result instead of editing the old copy.
+let running: Promise<Analyzed> | null = null;
+export type Analyzed = { result: AnalyzeResponse; draft: Draft };
+export const runningAnalysis = () => running;
+
+/** Runs an analysis and saves its listing even if the page that started it is gone. */
+export function startAnalysis(work: () => Promise<Analyzed>): Promise<Analyzed> {
+  running = work().then((done) => {
+    saveListing({ notes: readListing().notes, ...done }); // she may have typed more notes meanwhile
+    return done;
+  }).finally(() => { running = null; });
+  return running;
+}
