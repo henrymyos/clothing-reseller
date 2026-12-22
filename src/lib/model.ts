@@ -54,6 +54,8 @@ const TIER_SKIP_MS = 15 * 60 * 1000;
 const RATE_SKIP_MS = 20 * 1000;
 const DOWN_SKIP_MS = 5 * 60 * 1000;
 const skipUntil = new Map<string, number>();
+// With less than this left before the deadline, a call would only time out.
+const MIN_CALL_MS = 2_000;
 
 /** Forget every skipped model (tests). */
 export function resetModelSkips() {
@@ -89,28 +91,31 @@ export function issueKind(e: unknown): "tier" | "rate" | "slow" | "down" | null 
  * is set, then the gateway's PRIMARY_MODEL and FALLBACK_MODELS. Moves on when a model is
  * unavailable on the current tier or quota, rate-limited, down, or hangs past `timeoutMs`
  * (free-tier requests occasionally queue for a minute — abandoning them keeps the whole
- * request inside the function limit). `run` gets the model to pass to the AI SDK (a
+ * request inside the function limit). No call starts or runs past `deadline` (epoch ms), so
+ * several stalled models can't use up the whole request. `run` gets the model to pass to the AI SDK (a
  * gateway id string or a provider model object) and its tagged id for logging.
  */
 export async function withModelFallback<T>(
   run: (model: LanguageModel, abortSignal: AbortSignal, id: string) => Promise<T>,
-  { timeoutMs = 25_000, maxAttempts = Infinity, onModel }: { timeoutMs?: number; maxAttempts?: number; onModel?: (id: string) => void } = {}
+  { timeoutMs = 25_000, maxAttempts = Infinity, deadline = Infinity, onModel }: { timeoutMs?: number; maxAttempts?: number; deadline?: number; onModel?: (id: string) => void } = {}
 ): Promise<T> {
   const chain = modelChain();
   const now = Date.now();
   const usable = chain.filter((m) => (skipUntil.get(m.id) ?? 0) <= now);
-  let lastError: unknown;
+  const signal = () => AbortSignal.timeout(Math.max(0, Math.min(timeoutMs, deadline - Date.now())));
+  let lastError: unknown = new DOMException("Out of time for the AI", "TimeoutError");
   for (const { id, model } of (usable.length ? usable : chain).slice(0, maxAttempts)) {
     const t = Date.now();
+    if (deadline - t < MIN_CALL_MS) break;
     try {
       let out: T;
       try {
-        out = await run(model, AbortSignal.timeout(timeoutMs), id);
+        out = await run(model, signal(), id);
       } catch (e) {
         // A rate limit usually clears in a moment — wait briefly and retry once.
         if (issueKind(e) !== "rate") throw e;
         await new Promise((r) => setTimeout(r, 1200));
-        out = await run(model, AbortSignal.timeout(timeoutMs), id);
+        out = await run(model, signal(), id);
       }
       console.log(`model ${id} ok in ${Date.now() - t}ms`);
       onModel?.(id);
