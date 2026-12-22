@@ -43,6 +43,13 @@ describe("importSalesCsv", () => {
     expect(JSON.stringify(r.sales)).not.toMatch(/Jane|Main St|Phoenix|Sam Lee/);
     expect(r.sales[2]).toMatchObject({ title: 'Levi\'s 501 jeans "vintage" wash', price: 32, size: "30x32" });
   });
+  it("stores US and timestamped dates as ISO so they sort and show, also from older saves", () => {
+    const dates = ["12/2/2026", "2026-08-02T10:00:00Z", "9/30/26 4:05 PM", "soon"];
+    const got = importSalesCsv(`Date of sale,Description,Item price\n${dates.map((d) => `${d},Tee,10`).join("\n")}`);
+    const iso = ["2026-12-02", "2026-08-02", "2026-09-30", ""];
+    expect("sales" in got && got.sales.map((s) => s.date)).toEqual(iso);
+    expect(cleanSales(dates.map((date) => ({ title: "Tee", price: 10, date }))).map((s) => s.date)).toEqual(iso);
+  });
   it("explains a file it can't use", () => {
     expect(importSalesCsv("Buyer,Address\nJane,1 Main")).toEqual({ error: expect.stringMatching(/description and a price/) });
   });

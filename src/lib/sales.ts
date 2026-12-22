@@ -46,6 +46,25 @@ export function parsePrice(v: string): number | null {
   return Number.isFinite(n) && n > 0 ? Math.round(n * 100) / 100 : null;
 }
 
+// "7/18/2026", "2026-07-18", "7/18/26" → "2026-07-18". A date that doesn't exist
+// ("18/7/2026", "2/30/2026") reads as blank: one NaN would spoil every average.
+export function parseDate(v: string): string {
+  const s = (v || "").trim();
+  let m = s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
+  if (m) return realDate(m[1], m[2], m[3]);
+  m = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{2,4})(?!\d)/);
+  if (m) {
+    const y = m[3].length === 2 ? `20${m[3]}` : m[3];
+    return realDate(y, m[1], m[2]);
+  }
+  return "";
+}
+function realDate(y: string, m: string, d: string): string {
+  const t = new Date(Date.UTC(Number(y), Number(m) - 1, Number(d)));
+  return t.getUTCMonth() === Number(m) - 1 && t.getUTCDate() === Number(d)
+    ? `${y}-${m.padStart(2, "0")}-${d.padStart(2, "0")}` : "";
+}
+
 type ColumnMap = { title: number; brand: number; category: number; size: number; price: number; date: number };
 
 // Find the columns we need by header name. The price column prefers the item's
@@ -97,7 +116,7 @@ export function importSalesCsv(text: string): { sales: Sale[]; skipped: number }
     const title = get(r, c.title).replace(/\s+/g, " ").slice(0, 200);
     const price = parsePrice(get(r, c.price));
     if (!title || price == null) { skipped++; continue; }
-    sales.push({ title, price, brand: get(r, c.brand).slice(0, 60), category: get(r, c.category).slice(0, 60), size: get(r, c.size).slice(0, 20), date: get(r, c.date).slice(0, 30) });
+    sales.push({ title, price, brand: get(r, c.brand).slice(0, 60), category: get(r, c.category).slice(0, 60), size: get(r, c.size).slice(0, 20), date: parseDate(get(r, c.date)) });
   }
   if (!sales.length) return { error: "No sold items with a price were found in that file." };
   return { sales: sales.slice(-MAX_SALES), skipped };
@@ -154,7 +173,7 @@ export function cleanSales(x: unknown): Sale[] {
     const title = typeof o.title === "string" ? o.title.slice(0, 200) : "";
     if (!title || price == null) continue;
     const str = (v: unknown, n: number) => (typeof v === "string" ? v.slice(0, n) : "");
-    out.push({ title, price, brand: str(o.brand, 60), category: str(o.category, 60), size: str(o.size, 20), date: str(o.date, 30) });
+    out.push({ title, price, brand: str(o.brand, 60), category: str(o.category, 60), size: str(o.size, 20), date: parseDate(str(o.date, 30)) }); // older imports kept the raw text
   }
   return out;
 }

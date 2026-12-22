@@ -5,7 +5,7 @@
 // and what to do about stock that isn't moving.
 
 import { DEFAULT_FEES, profit, type Fees } from "@/lib/depop";
-import { parseCsv, parsePrice, type Sale } from "@/lib/sales";
+import { parseCsv, parseDate, parsePrice, type Sale } from "@/lib/sales";
 import { garmentFamily, median, quantile } from "@/lib/comps";
 
 export type InvItem = {
@@ -24,25 +24,6 @@ export type InvItem = {
 export const MAX_ITEMS = 5000;
 
 // ---------- parsing ----------
-
-// "7/18/2026", "2026-07-18", "7/18/26" → "2026-07-18". A date that doesn't exist
-// ("18/7/2026", "2/30/2026") reads as blank: one NaN would spoil every average.
-export function parseDate(v: string): string {
-  const s = (v || "").trim();
-  let m = s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
-  if (m) return realDate(m[1], m[2], m[3]);
-  m = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{2,4})$/);
-  if (m) {
-    const y = m[3].length === 2 ? `20${m[3]}` : m[3];
-    return realDate(y, m[1], m[2]);
-  }
-  return "";
-}
-function realDate(y: string, m: string, d: string): string {
-  const t = new Date(Date.UTC(Number(y), Number(m) - 1, Number(d)));
-  return t.getUTCMonth() === Number(m) - 1 && t.getUTCDate() === Number(d)
-    ? `${y}-${m.padStart(2, "0")}-${d.padStart(2, "0")}` : "";
-}
 
 const money = (v: string): number | null => {
   const s = (v || "").trim();
@@ -147,6 +128,8 @@ export function cleanInventory(x: unknown): InvItem[] {
 const DAY = 86_400_000;
 export const daysBetween = (a: string, b: string): number | null =>
   a && b ? Math.round((Date.parse(b) - Date.parse(a)) / DAY) : null;
+// A re-list or a typo: a negative wait would drag the medians down.
+const soldBeforeListed = (i: InvItem) => i.sold && !!i.listed && !!i.soldDate && i.soldDate < i.listed;
 const r2 = (n: number) => Math.round(n * 100) / 100;
 const avg = (xs: number[]) => (xs.length ? xs.reduce((s, x) => s + x, 0) / xs.length : null);
 const med = (xs: number[]) => (xs.length ? median([...xs].sort((a, b) => a - b)) : null);
@@ -205,7 +188,7 @@ export function calcItem(it: InvItem, today: string, s: Settings): ItemCalc {
     const boosted = it.revenue != null ? (it.soldPrice - it.revenue) - (it.soldPrice - payoutAt(it.soldPrice, false, s.fees)) > it.soldPrice * 0.06 : null;
     return {
       ...it, group, payout: r2(payout), payoutEstimated: it.revenue == null, profit: r2(p),
-      roi: it.cost > 0 ? r2(p / it.cost) : null, daysToSell: daysBetween(it.listed, it.soldDate),
+      roi: it.cost > 0 ? r2(p / it.cost) : null, daysToSell: soldBeforeListed(it) ? null : daysBetween(it.listed, it.soldDate),
       offerOff: it.listPrice != null ? r2(it.listPrice - it.soldPrice) : null, boosted,
       ageDays: null, projected: null, breakEven: null,
     };
@@ -327,6 +310,9 @@ export function analyzeInventory(raw: InvItem[], today: string, s: Settings = DE
   if (est) issues.push(`${est} sold item${est === 1 ? " has" : "s have"} no payout in the sheet, so ${est === 1 ? "its" : "their"} profit uses estimated Depop fees.`);
   const odd = sold.filter((i) => i.offerOff != null && i.offerOff < 0);
   if (odd.length) issues.push(`${odd.map((i) => i.sku || i.name).join(", ")} sold for more than the list price — check the listing price.`);
+
+  const early = sold.filter(soldBeforeListed);
+  if (early.length) issues.push(`${early.map((i) => i.sku || i.name).join(", ")} sold before the listing date — left out of days to sell; check the dates.`);
 
   const byProfit = [...sold].sort((a, b) => b.profit! - a.profit!);
   return {
