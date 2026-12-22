@@ -19,6 +19,7 @@ export type InvItem = {
   soldDate: string;
   soldPrice: number | null;
   revenue: number | null;  // what Depop actually paid out, when the sheet has it
+  noSoldPrice?: boolean;   // ticked sold, but with no selling price to count
 };
 
 export const MAX_ITEMS = 5000;
@@ -85,9 +86,8 @@ export function importInventory(text: string): { items: InvItem[]; skipped: numb
     const soldPrice = money(get(r, c.soldPrice));
     const soldDate = parseDate(get(r, c.soldDate));
     const flag = get(r, c.sold).toLowerCase();
-    const sold = c.sold >= 0 && flag
-      ? /^(true|yes|y|x|✓|✔|sold|1)$/.test(flag) && soldPrice != null
-      : soldPrice != null && !!soldDate;
+    const ticked = c.sold >= 0 && /^(true|yes|y|x|✓|✔|sold|1)$/.test(flag);
+    const sold = c.sold >= 0 && flag ? ticked && soldPrice != null : soldPrice != null && !!soldDate;
     items.push({
       sku: get(r, c.sku).slice(0, 20),
       name,
@@ -99,6 +99,7 @@ export function importInventory(text: string): { items: InvItem[]; skipped: numb
       soldDate: sold ? soldDate : "",
       soldPrice: sold ? soldPrice : null,
       revenue: sold ? money(get(r, c.revenue)) : null,
+      ...(ticked && !sold ? { noSoldPrice: true } : {}),
     });
   }
   if (!items.length) return { error: "No items with a name and cost were found in that sheet." };
@@ -119,6 +120,7 @@ export function cleanInventory(x: unknown): InvItem[] {
       sku: str(r.sku, 20), name, cost: Math.max(0, num(r.cost) ?? 0),
       purchased: parseDate(str(r.purchased, 10)), listed: parseDate(str(r.listed, 10)), listPrice: num(r.listPrice),
       sold: r.sold === true, soldDate: parseDate(str(r.soldDate, 10)), soldPrice: num(r.soldPrice), revenue: num(r.revenue),
+      ...(r.noSoldPrice === true ? { noSoldPrice: true } : {}),
     }];
   });
 }
@@ -286,7 +288,7 @@ export function analyzeInventory(raw: InvItem[], today: string, s: Settings = DE
   const groupSold = new Map<string, number[]>();
   for (const i of sold) groupSold.set(i.group, [...(groupSold.get(i.group) ?? []), i.soldPrice!]);
   const stale: Suggestion[] = unsold
-    .filter((i) => (i.ageDays ?? 0) >= s.staleDays && i.listPrice != null)
+    .filter((i) => (i.ageDays ?? 0) >= s.staleDays && i.listPrice != null && !i.noSoldPrice)
     .sort((a, b) => (b.ageDays ?? 0) - (a.ageDays ?? 0))
     .map((item) => {
       const prices = [...(groupSold.get(item.group) ?? [])].sort((a, b) => a - b);
@@ -308,8 +310,13 @@ export function analyzeInventory(raw: InvItem[], today: string, s: Settings = DE
   for (const i of items) if (i.sku) skus.set(i.sku, (skus.get(i.sku) ?? 0) + 1);
   const dupes = [...skus].filter(([, n]) => n > 1).map(([k]) => k);
   if (dupes.length) issues.push(`SKU ${dupes.join(", ")} is used for more than one item.`);
-  const noList = unsold.filter((i) => !i.listed || i.listPrice == null);
-  if (noList.length) issues.push(`${noList.length} unsold item${noList.length === 1 ? " has" : "s have"} no listing date or price yet (${noList.slice(0, 3).map((i) => i.sku || i.name).join(", ")}${noList.length > 3 ? "…" : ""}).`);
+  const names = (xs: ItemCalc[]) => `${xs.slice(0, 3).map((i) => i.sku || i.name).join(", ")}${xs.length > 3 ? "…" : ""}`;
+  const noPrice = unsold.filter((i) => i.noSoldPrice);
+  if (noPrice.length) issues.push(`${noPrice.length} item${noPrice.length === 1 ? " is" : "s are"} marked sold with no selling price, so ${noPrice.length === 1 ? "it counts" : "they count"} as unsold (${names(noPrice)}).`);
+  const noDate = sold.filter((i) => !i.soldDate);
+  if (noDate.length) issues.push(`${noDate.length} sold item${noDate.length === 1 ? " has" : "s have"} no selling date, so ${noDate.length === 1 ? "it's" : "they're"} missing from the monthly totals (${names(noDate)}).`);
+  const noList = unsold.filter((i) => !i.noSoldPrice && (!i.listed || i.listPrice == null));
+  if (noList.length) issues.push(`${noList.length} unsold item${noList.length === 1 ? " has" : "s have"} no listing date or price yet (${names(noList)}).`);
   const est = sold.filter((i) => i.payoutEstimated).length;
   if (est) issues.push(`${est} sold item${est === 1 ? " has" : "s have"} no payout in the sheet, so ${est === 1 ? "its" : "their"} profit uses estimated Depop fees.`);
   const odd = sold.filter((i) => i.offerOff != null && i.offerOff < 0);
