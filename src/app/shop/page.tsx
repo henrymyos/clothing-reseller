@@ -132,7 +132,10 @@ export default function Shop() {
               <div className="mt-3 grid grid-cols-2 gap-3 text-sm">
                 <label>
                   <span className="font-medium">Call stock stale after (days)</span>
-                  <input inputMode="numeric" value={settings.staleDays} onChange={(e) => updateSettings({ ...settings, staleDays: Math.max(1, Number(e.target.value) || 30) })} className={`${input} mt-1`} />
+                  {/* Uncontrolled, so the field can be cleared while typing a new number. */}
+                  <input inputMode="numeric" defaultValue={settings.staleDays}
+                    onChange={(e) => { const n = Math.floor(Number(e.target.value)); if (n >= 1) updateSettings({ ...settings, staleDays: n }); }}
+                    onBlur={(e) => { e.target.value = String(settings.staleDays); }} className={`${input} mt-1`} />
                 </label>
                 <label className="flex items-center gap-2 pt-6">
                   <input type="checkbox" checked={settings.assumeBoosted} onChange={(e) => updateSettings({ ...settings, assumeBoosted: e.target.checked })} />
@@ -199,7 +202,8 @@ function DepopOrders({ sales }: { sales: Sale[] }) {
   const brands = new Map<string, number[]>();
   for (const x of sales) if (x.brand && !/^(other)$/i.test(x.brand)) brands.set(x.brand, [...(brands.get(x.brand) ?? []), x.price]);
   const brandList = [...brands].sort((a, b) => b[1].length - a[1].length).slice(0, 10);
-  const range = sorted.length ? `${shortDate(sorted[sorted.length - 1].date)} – ${shortDate(sorted[0].date)}` : "";
+  const dated = sorted.filter((x) => x.date);
+  const range = dated.length ? `${shortDate(dated[dated.length - 1].date)} – ${shortDate(dated[0].date)}` : "";
   return (
     <>
       <div className="grid grid-cols-3 gap-2">
@@ -409,8 +413,8 @@ function StaleCard({ r, staleDays }: { r: Report; staleDays: number }) {
       <Label>Not moving — listed {staleDays}+ days</Label>
       <p className="mt-1 text-xs text-muted">{r.stale.length} item{r.stale.length === 1 ? "" : "s"}, {usd(r.stale.reduce((s, x) => s + x.item.cost, 0))} of stock. Suggested prices never go below what covers the item&apos;s cost after fees.</p>
       <ul className="mt-3 divide-y divide-line">
-        {shown.map(({ item, price, reason }) => (
-          <li key={item.sku + item.name} className="flex items-center justify-between gap-3 py-2 text-sm">
+        {shown.map(({ item, price, reason }, n) => (
+          <li key={n} className="flex items-center justify-between gap-3 py-2 text-sm">
             <div className="min-w-0">
               <p className="truncate">{item.sku && <span className="text-muted">{item.sku} · </span>}{item.name}</p>
               <p className="text-xs text-muted">{reason}</p>
@@ -514,11 +518,11 @@ function BestWorst({ r }: { r: Report }) {
     <div className="grid gap-5 sm:grid-cols-2">
       <Card>
         <Label>Best earners</Label>
-        <ul className="mt-2 divide-y divide-line">{r.best.map((i) => <ItemLine key={i.sku + i.name} i={i} right={<p className="font-semibold text-sage">{usd(i.profit)}</p>} />)}</ul>
+        <ul className="mt-2 divide-y divide-line">{r.best.map((i, n) => <ItemLine key={n} i={i} right={<p className="font-semibold text-sage">{usd(i.profit)}</p>} />)}</ul>
       </Card>
       <Card>
         <Label>Lowest return on cost</Label>
-        <ul className="mt-2 divide-y divide-line">{r.worst.map((i) => <ItemLine key={i.sku + i.name} i={i} right={<><p className="font-semibold">{usd(i.profit)}</p><p className="text-xs text-muted">{pct(i.roi)} on cost</p></>} />)}</ul>
+        <ul className="mt-2 divide-y divide-line">{r.worst.map((i, n) => <ItemLine key={n} i={i} right={<><p className="font-semibold">{usd(i.profit)}</p><p className="text-xs text-muted">{pct(i.roi)} on cost</p></>} />)}</ul>
       </Card>
     </div>
   );
@@ -556,8 +560,9 @@ function AllItems({ items }: { items: ItemCalc[] }) {
         </select>
       </div>
       <ul className="mt-2 divide-y divide-line">
-        {list.slice(0, limit).map((i) => (
-          <ItemLine key={i.sku + i.name} i={i} right={i.sold
+        {/* Keyed by row: names repeat, and SKUs can be blank or used twice. */}
+        {list.slice(0, limit).map((i, n) => (
+          <ItemLine key={n} i={i} right={i.sold
             ? <><p className={`font-semibold ${(i.profit ?? 0) >= 0 ? "text-sage" : "text-cherry"}`}>{usd(i.profit)}</p><p className="text-xs text-muted">{i.payoutEstimated ? "est. " : ""}payout {usd(i.payout)}</p></>
             : <><p className="font-semibold text-ink-soft">{i.projected != null ? `~${usd(i.projected)}` : "—"}</p><p className="text-xs text-muted">at list price</p></>} />
         ))}

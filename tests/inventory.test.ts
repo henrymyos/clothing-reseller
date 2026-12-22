@@ -1,9 +1,9 @@
 import { describe, it, expect } from "vitest";
 import {
   analyzeInventory, breakEvenPrice, cleanInventory, importInventory, inventoryToSales, itemGroup,
-  mapInventoryColumns, nextSku, parseDate, reportCsv, sheetRow, type InvItem,
+  mapInventoryColumns, nextSku, reportCsv, sheetRow, type InvItem,
 } from "@/lib/inventory";
-import { matchMySales } from "@/lib/sales";
+import { matchMySales, parseDate } from "@/lib/sales";
 import { DEFAULT_FEES, profit } from "@/lib/depop";
 
 // Shaped like a reseller's tracking sheet (made-up items) pasted from Google Sheets (tab-separated),
@@ -51,6 +51,14 @@ describe("importing her sheet", () => {
     expect(parseDate("10/1/26")).toBe("2026-10-01");
     expect(parseDate("")).toBe("");
     expect(parseDate("2/29/2028")).toBe("2028-02-29");
+  });
+  it("leaves a sale dated before its listing out of days to sell, and says so", () => {
+    const r = importInventory("Name\tSKU\tCost\tListed date\tSold date\tSold price\nTee\t1\t3\t9/1/2026\t7/20/2026\t12\nTee\t2\t3\t7/1/2026\t7/5/2026\t12");
+    if (!("items" in r)) throw new Error(r.error);
+    const a = analyzeInventory(r.items, "2026-12-21");
+    expect(a.items.map((i) => i.daysToSell)).toEqual([null, 4]);
+    expect(a.totals.medianDaysToSell).toBe(4);
+    expect(a.issues.join(" ")).toMatch(/^1 sold before the listing date|\s1 sold before the listing date/);
   });
   it("reads a date that doesn't exist as blank, so no average turns into NaN", () => {
     for (const d of ["18/7/2026", "2/30/2026", "2026-13-01", "0/5/2026"]) expect(parseDate(d)).toBe("");
