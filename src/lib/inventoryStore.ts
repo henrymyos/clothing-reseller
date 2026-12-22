@@ -4,6 +4,8 @@ import { cleanInventory, DEFAULT_SETTINGS, type InvItem } from "@/lib/inventory"
 export const INVENTORY_KEY = "snaplist.inventory.v1";
 const SETTINGS_KEY = "snaplist.inventory.settings.v1";
 
+const COPIED_SKU_KEY = "snaplist.copiedSku.v1";
+
 export type InventoryStore = { items: InvItem[]; source: string; sheetUrl?: string; importedAt: number };
 export type ShopSettings = { assumeBoosted: boolean; staleDays: number };
 
@@ -17,6 +19,14 @@ export function readInventory(): InventoryStore | null {
 
 export function saveInventory(v: InventoryStore | null) {
   try { if (v) localStorage.setItem(INVENTORY_KEY, JSON.stringify(v)); else localStorage.removeItem(INVENTORY_KEY); } catch { /* storage full or blocked */ }
+}
+
+// The SKU of the last row she copied for her sheet, so the next item gets the one after it.
+export function readCopiedSku(): string {
+  try { return localStorage.getItem(COPIED_SKU_KEY) ?? ""; } catch { return ""; }
+}
+export function saveCopiedSku(sku: string) {
+  try { localStorage.setItem(COPIED_SKU_KEY, sku.trim().slice(0, 20)); } catch { /* storage full or blocked */ }
 }
 
 export function readShopSettings(): ShopSettings {

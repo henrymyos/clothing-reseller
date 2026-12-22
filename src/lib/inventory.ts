@@ -139,7 +139,11 @@ const med = (xs: number[]) => (xs.length ? median([...xs].sort((a, b) => a - b))
 export function itemGroup(name: string): string {
   const t = name.toLowerCase();
   if (/thermal|henley|waffle/.test(t)) return "Thermals & henleys";
-  if (/hoodie|crewneck|sweatshirt/.test(t)) return "Hoodies & crewnecks";
+  // The garment beats its fabric: "fleece joggers" are pants, not a sweater.
+  const fam = garmentFamily(t);
+  if (fam === "shorts") return "Shorts";
+  if (fam === "jeans" || fam === "trousers") return "Jeans & pants";
+  if (/hoodie|sweatshirt|crewneck(?!.*\b(t-?shirts?|tees?)\b)/.test(t)) return "Hoodies & crewnecks";
   if (/quarter zip|sweater|cardigan|knit|fleece|\bvests?\b/.test(t)) return "Sweaters & fleece";
   if (/shorts/.test(t)) return "Shorts";
   if (/jean|pants|trousers|joggers|cargos?$/.test(t)) return "Jeans & pants";
@@ -349,9 +353,10 @@ export function inventoryToSales(items: InvItem[]): Sale[] {
     .map((i) => ({ title: i.name, brand: "", category: garmentFamily(i.name) === "other" ? itemGroup(i.name) : "", size: "", price: i.soldPrice!, date: i.soldDate }));
 }
 
-// Next SKU in her numbering ("0189" → "0190").
-export function nextSku(items: InvItem[]): string {
-  const nums = items.map((i) => i.sku).filter((k) => /^\d+$/.test(k));
+// Next SKU in her numbering ("0189" → "0190"). `copied` is the last one she pasted into
+// her sheet from here, which the imported copy doesn't have yet.
+export function nextSku(items: InvItem[], copied = ""): string {
+  const nums = [...items.map((i) => i.sku), copied].filter((k) => /^\d+$/.test(k));
   if (!nums.length) return "";
   const width = Math.max(...nums.map((k) => k.length));
   return String(Math.max(...nums.map(Number)) + 1).padStart(width, "0");

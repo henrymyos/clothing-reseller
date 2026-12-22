@@ -12,7 +12,7 @@ import {
 } from "@/lib/depop";
 import { Card, Label, input } from "@/components/ui";
 import { inventoryToSales, nextSku, sheetRow, type InvItem } from "@/lib/inventory";
-import { readInventory } from "@/lib/inventoryStore";
+import { readCopiedSku, readInventory, saveCopiedSku } from "@/lib/inventoryStore";
 import { readSales, type SalesStore } from "@/lib/salesStore";
 import { clearedMessage, whatWasCleared } from "@/lib/savedFlag";
 import { StyledPhotos } from "@/components/StyledPhotos";
@@ -112,7 +112,8 @@ export default function Home() {
       }
       if (!res.ok) throw new Error(data.error || "Analysis failed");
       setResult(data);
-      setDraft(draftFrom(data, nextSku(inventory)));
+      // A re-analysis is the same item, so it keeps its SKU.
+      setDraft(draftFrom(data, draft?.sku ?? nextSku(inventory, readCopiedSku())));
       setRunId((n) => n + 1);
       setStatus("done");
     } catch (e) {
@@ -196,8 +197,8 @@ export default function Home() {
           />
           <div className="mt-3 flex gap-3">
             {result && (
-              // Off during a re-analysis: its answer would land on the emptied form.
-              <button onClick={startOver} disabled={status === "loading"} className="flex-1 rounded-xl border border-line-strong bg-surface py-3 font-medium transition hover:bg-blush disabled:opacity-40">
+              // Off while photos convert or a re-analysis runs: they'd land on the emptied form.
+              <button onClick={startOver} disabled={preparing || status === "loading"} className="flex-1 rounded-xl border border-line-strong bg-surface py-3 font-medium transition hover:bg-blush disabled:opacity-40">
                 New item
               </button>
             )}
@@ -464,7 +465,7 @@ function Results({ result, draft, setDraft }: { result: AnalyzeResponse; draft: 
           <div className="mt-2 flex gap-2">
             <input value={draft.sku} onChange={(e) => set("sku", e.target.value)} placeholder="SKU" className={`${input.replace("w-full ", "")} w-20 shrink-0`} aria-label="SKU" />
             <input value={sheetName} onChange={(e) => setSheetName(e.target.value)} className={input} aria-label="Name for your sheet" />
-            <CopyButton primary label="Copy row" text={sheetRow({ sku: draft.sku, name: sheetName, cost, listPrice: draft.price, date: new Date() })} />
+            <CopyButton primary label="Copy row" onCopied={() => saveCopiedSku(draft.sku)} text={sheetRow({ sku: draft.sku, name: sheetName, cost, listPrice: draft.price, date: new Date() })} />
           </div>
         </div>
       </Card>
@@ -592,11 +593,11 @@ function Chips({ label, options, value, max, onChange }: { label: string; option
     </div>
   );
 }
-function CopyButton({ text, label, primary }: { text: string; label: string; primary?: boolean }) {
+function CopyButton({ text, label, primary, onCopied }: { text: string; label: string; primary?: boolean; onCopied?: () => void }) {
   const [done, setDone] = useState(false);
   return (
     <button type="button"
-      onClick={async () => { try { await navigator.clipboard.writeText(text); setDone(true); setTimeout(() => setDone(false), 1400); } catch { /* clipboard blocked */ } }}
+      onClick={async () => { try { await navigator.clipboard.writeText(text); onCopied?.(); setDone(true); setTimeout(() => setDone(false), 1400); } catch { /* clipboard blocked */ } }}
       className={primary
         ? "shrink-0 rounded-lg bg-cherry px-3 py-1.5 text-sm font-semibold text-on-cherry shadow-sm shadow-cherry/30 hover:bg-cherry-dark"
         : "shrink-0 rounded px-1.5 text-xs font-normal text-muted hover:text-cherry"}>
@@ -615,7 +616,9 @@ function FeeInput({ label, value, onChange }: { label: string; value: number; on
   return (
     <label>
       {label}
-      <input inputMode="decimal" value={value} onChange={(e) => onChange(Number(e.target.value) || 0)} className={`${input} mt-1`} />
+      {/* Uncontrolled: a number written back on each key would eat the "." in "3.5". */}
+      <input inputMode="decimal" defaultValue={value} onChange={(e) => { const n = Number(e.target.value); if (n >= 0) onChange(n); }}
+        onBlur={(e) => { e.target.value = String(value); }} className={`${input} mt-1`} />
     </label>
   );
 }
