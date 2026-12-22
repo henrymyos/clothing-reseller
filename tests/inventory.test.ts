@@ -194,3 +194,19 @@ describe("Google Sheets links", () => {
     expect(sheetExportUrl("not a url")).toBeNull();
   });
 });
+
+describe("sold rows with something missing", () => {
+  const sheet = "Sold\tSKU\tName\tCost\tListed date\tListed price\tSold date\tSold price\n" +
+    "TRUE\t1\tGap tee\t3\t6/1/2026\t20\t6/9/2026\t\n" +
+    "TRUE\t2\tGap tee\t3\t6/1/2026\t20\t\t15\n" +
+    "FALSE\t3\tGap tee\t3\t6/1/2026\t20\t\t";
+  it("says so, and doesn't suggest marking down what is already sold", () => {
+    const got = importInventory(sheet);
+    if ("error" in got) throw new Error(got.error);
+    // Kept through a save and reload.
+    const r = analyzeInventory(cleanInventory(JSON.parse(JSON.stringify(got.items))), "2026-10-01");
+    expect(r.issues).toContain("1 item is marked sold with no selling price, so it counts as unsold (1).");
+    expect(r.issues).toContain("1 sold item has no selling date, so it's missing from the monthly totals (2).");
+    expect(r.stale.map((x) => x.item.sku)).toEqual(["3"]);
+  });
+});
