@@ -39,6 +39,12 @@ describe("garment families", () => {
     expect(garmentFamily("Henley long sleeve shirt")).toBe("tee");
     expect(garmentFamily("Chunky cable knit sweater")).toBe("knit");
     expect(garmentFamily("Thermal lined hoodie")).toBe("hoodie");
+    // The garment beats the fabric or cut in front of it.
+    for (const [name, family] of [
+      ["Cargo shorts", "shorts"], ["Carhartt cargo shorts size 32", "shorts"], ["Fleece joggers", "trousers"],
+      ["Sweater dress", "dress"], ["T-shirt dress", "dress"], ["Knit skirt", "skirt"],
+      ["Dress shirt", "shirt"], ["Dress pants", "trousers"], ["Denim pants", "jeans"], ["Cargo pants", "trousers"],
+    ]) expect(garmentFamily(name), name).toBe(family);
   });
 });
 

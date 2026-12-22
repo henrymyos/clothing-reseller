@@ -85,15 +85,19 @@ const FAMILIES: [string, RegExp][] = [
   ["shirt", /\b(shirts?|blouses?|button[- ]?(up|down))\b/],
   ["jacket", /\b(jackets?|coats?|gilets?|windbreakers?|parkas?|puffers?|blazers?|bombers?|fleeces?|anoraks?)\b/],
   ["jeans", /\b(jeans|denim pants)\b/],
+  ["shorts", /\bshorts\b/], // before trousers: "cargo shorts size 32"
   ["trousers", /\b(trousers|pants|sweatpants|joggers?|tracksuits?|chinos|cargos?|dungarees|overalls|leggings)\b/],
-  ["shorts", /\bshorts\b/],
   ["dress", /\b(dress|dresses|gown)\b/],
   ["skirt", /\bskirts?\b/],
   ["top", /\b(tops?|tank|vests?|camis?|crop|bodysuits?|polos?|jerseys?|corsets?)\b/],
   ["shoes", /\b(trainers|sneakers|boots|shoes|heels|sandals|loafers)\b/],
 ];
+// A name that ends in one of these is that garment, whatever fabric or cut comes
+// first: "fleece joggers" aren't a jacket and a "sweater dress" isn't a sweater.
+const LAST_WORD = /\b(shorts|dress(?:es)?|gown|skirts?|(?<!denim )pants|sweatpants|joggers?|leggings)\s*$/;
 export function garmentFamily(s: string): string {
-  const t = s.toLowerCase();
+  let t = s.toLowerCase();
+  t = t.match(LAST_WORD)?.[1] ?? t;
   for (const [fam, rx] of FAMILIES) if (rx.test(t)) return fam;
   return "other";
 }
