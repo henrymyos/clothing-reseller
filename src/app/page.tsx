@@ -213,10 +213,11 @@ export default function Home() {
 
         {error && <div className="mt-4 rounded-xl border border-cherry/30 bg-blush p-4 text-sm text-cherry-dark">{error}</div>}
 
-        {result && draft && status === "done" && <Results key={runId} result={result} draft={draft} setDraft={setDraft} />}
+        {/* Hidden, not unmounted, during a re-analysis: if it fails, her edits are still there. */}
+        {result && draft && <div hidden={status === "loading"}><Results key={runId} result={result} draft={draft} setDraft={setDraft} /></div>}
 
         {/* The free styled-photo prompts still work when the analysis failed: built from her notes. */}
-        {status === "error" && photos.length > 0 && (
+        {status === "error" && !result && photos.length > 0 && (
           <div className="mt-4"><StyledPhotos item={{ notes }} fromNotes /></div>
         )}
       </div>
