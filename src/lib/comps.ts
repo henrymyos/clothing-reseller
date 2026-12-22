@@ -92,12 +92,14 @@ const FAMILIES: [string, RegExp][] = [
   ["top", /\b(tops?|tank|vests?|camis?|crop|bodysuits?|polos?|jerseys?|corsets?)\b/],
   ["shoes", /\b(trainers|sneakers|boots|shoes|heels|sandals|loafers)\b/],
 ];
-// A name that ends in one of these is that garment, whatever fabric or cut comes
-// first: "fleece joggers" aren't a jacket and a "sweater dress" isn't a sweater.
-const LAST_WORD = /\b(shorts|dress(?:es)?|gown|skirts?|(?<!denim )pants|sweatpants|joggers?|leggings)\s*$/;
+// The last garment named wins over the fabric or cut in front of it: "fleece joggers
+// size M" aren't a jacket. Not when another garment follows ("dress shirt"), nor for the
+// second half of a pair ("Jeans & pants", "hoodie and joggers set").
+const LAST_GARMENT = /.*\b(?<!(?:&|\+|\band|\bwith) )(shorts|dress(?:es)?|gown|skirts?|(?<!denim )pants|sweatpants|joggers?|leggings)\b(.*)/;
 export function garmentFamily(s: string): string {
   let t = s.toLowerCase();
-  t = t.match(LAST_WORD)?.[1] ?? t;
+  const [, garment, rest] = t.match(LAST_GARMENT) ?? [];
+  if (garment && !FAMILIES.some(([, rx]) => rx.test(rest))) t = garment;
   for (const [fam, rx] of FAMILIES) if (rx.test(t)) return fam;
   return "other";
 }
