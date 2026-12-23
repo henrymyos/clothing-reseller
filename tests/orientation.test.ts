@@ -89,7 +89,7 @@ describe("planResize", () => {
 });
 
 function fakeCanvas() {
-  const ctx = { transform: vi.fn(), drawImage: vi.fn() };
+  const ctx = { transform: vi.fn(), drawImage: vi.fn(), fillRect: vi.fn(), fillStyle: "" };
   const canvas: CanvasLike & { ctx: typeof ctx } = {
     width: 0, height: 0, ctx,
     getContext: () => ctx as unknown as ReturnType<CanvasLike["getContext"]>,
@@ -110,6 +110,14 @@ function deps(opts: { width: number; height: number; applies: boolean }) {
 }
 
 describe("resizeImage", () => {
+  it("puts a cut-out photo on white, before drawing it (JPEG would make it black)", async () => {
+    const { d, canvas } = deps({ width: 800, height: 600, applies: true });
+    await resizeImage(new Blob(["png"], { type: "image/png" }), 900, 0.82, d);
+    expect(canvas.ctx.fillStyle).toBe("#fff");
+    expect(canvas.ctx.fillRect).toHaveBeenCalledWith(0, 0, 800, 600);
+    expect(canvas.ctx.fillRect.mock.invocationCallOrder[0]).toBeLessThan(canvas.ctx.drawImage.mock.invocationCallOrder[0]);
+  });
+
   // The stored pixels are landscape; the EXIF tag says to turn them into a portrait.
   const sidewaysPhone = new Blob([jpegWithOrientation(6)], { type: "image/jpeg" });
 
