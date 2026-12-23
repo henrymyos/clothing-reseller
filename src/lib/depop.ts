@@ -289,6 +289,7 @@ export function insertKeywords(headline: string, extras: string[], brand = ""): 
   const words = headline.trim().split(/\s+/).filter(Boolean);
   const key = wordKey;
   const [bStart, bEnd] = brandSpan(words, brand);
+  const inBrand = (i: number) => i >= bStart && i < bEnd;
   const present = new Set(words.map(key));
   const add = extras.map(key).filter((k, i, a) => k && !present.has(k) && a.indexOf(k) === i)
     .slice(0, Math.max(0, MAX_HEADLINE_WORDS - words.length));
@@ -305,9 +306,9 @@ export function insertKeywords(headline: string, extras: string[], brand = ""): 
     // After the brand (if the line starts with it), then after a colour word right behind it.
     const startsWithBrand = bStart === 0 && bEnd > 0;
     at = startsWithBrand ? bEnd : 0;
-    for (let i = at; i < Math.min(words.length, at + 3); i++) if (COLOR_WORDS.test(words[i].replace(/[^a-z]/gi, ""))) at = i + 1;
+    for (let i = at; i < Math.min(words.length, at + 3); i++) if (!inBrand(i) && COLOR_WORDS.test(words[i].replace(/[^a-z]/gi, ""))) at = i + 1;
     if (!startsWithBrand && at === 0) {
-      const g = words.findIndex((w, i) => i > 0 && GARMENT_WORDS.test(w.replace(/[^a-z-]/gi, "")));
+      const g = words.findIndex((w, i) => i > 0 && !inBrand(i) && GARMENT_WORDS.test(w.replace(/[^a-z-]/gi, "")));
       at = g > 0 ? g : words.length;
     }
   }
