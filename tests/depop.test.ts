@@ -89,6 +89,13 @@ describe("shipping weight", () => {
 });
 
 describe("enrichHeadline", () => {
+  it("doesn't read a colour in the brand name as the item's colour, or split the brand", () => {
+    const line = (h: string, brand: string) => insertKeywords(enrichHeadline(h, ["indie", "skater"], "Grey", brand), ["winter"], brand);
+    expect(line("Old Navy waffle knit thermal", "Old Navy")).toBe("Old Navy grey indie skater winter waffle knit thermal");
+    expect(line("Black Diamond fleece jacket", "Black Diamond")).toBe("Black Diamond grey indie skater winter fleece jacket");
+    expect(line("Old Navy navy knit thermal", "Old Navy")).toBe("Old Navy navy indie skater winter knit thermal");
+    expect(insertKeywords("Vintage Havana floral tank", ["winter"], "Vintage Havana")).toBe("Vintage Havana winter floral tank");
+  });
   it("adds style words after the colour, like her listings", () => {
     expect(enrichHeadline("Old Navy gray waffle knit thermal long sleeve casual shirt", ["Casual", "Indie", "thermal", "skate", "winter"]))
       .toBe("Old Navy gray indie skater waffle knit thermal long sleeve casual shirt");

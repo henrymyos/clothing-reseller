@@ -184,7 +184,10 @@ describe("Google Sheets links", () => {
     expect(sheetExportUrl("https://docs.google.com/spreadsheets/d/1AbCdEfGhIjKlMnOpQrStUvWxYz0123456AbCdEfGhI/edit?gid=0#gid=42"))
       .toBe("https://docs.google.com/spreadsheets/d/1AbCdEfGhIjKlMnOpQrStUvWxYz0123456AbCdEfGhI/export?format=csv&gid=42");
     expect(sheetExportUrl("https://docs.google.com/spreadsheets/d/1AbCdEfGhIjKlMnOpQrStUvWxYz0123456AbCdEfGhI/edit"))
-      .toMatch(/gid=0$/);
+      .toMatch(/export\?format=csv$/);
+    // A second Google account puts /u/1/ in the link.
+    expect(sheetExportUrl("https://docs.google.com/spreadsheets/u/1/d/1AbCdEfGhIjKlMnOpQrStUvWxYz0123456AbCdEfGhI/edit#gid=7"))
+      .toBe("https://docs.google.com/spreadsheets/d/1AbCdEfGhIjKlMnOpQrStUvWxYz0123456AbCdEfGhI/export?format=csv&gid=7");
   });
   it("refuses anything else", async () => {
     const { sheetExportUrl } = await import("@/lib/sheets");
