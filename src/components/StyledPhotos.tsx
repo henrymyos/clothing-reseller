@@ -6,6 +6,7 @@
 // network call here, costs nothing and stores nothing new.
 import { useMemo, useRef, useState } from "react";
 import { Label } from "@/components/ui";
+import { copyText } from "@/lib/copyText";
 import {
   CHATGPT_URL, DEFAULT_STYLE_CHIP, GEMINI_URL, STYLE_CHIPS, buildStylePrompts,
   type PromptItem, type StyleChip,
@@ -57,7 +58,7 @@ export function StyledPhotos({ item, fromNotes = false }: { item: PromptItem; fr
             <div className="mt-1.5 flex flex-wrap gap-1.5">
               {STYLE_CHIPS.map((s) => (
                 <button key={s} type="button" aria-pressed={style === s} onClick={() => setStyle(s)}
-                  className={`rounded-full border px-3 py-1 text-xs ${style === s ? "border-cherry bg-cherry text-on-cherry" : "border-line-strong bg-surface"}`}>
+                  className={`rounded-full border px-3 py-1 text-xs pointer-coarse:min-h-11 ${style === s ? "border-cherry bg-cherry text-on-cherry" : "border-line-strong bg-surface"}`}>
                   {s}
                 </button>
               ))}
@@ -106,19 +107,8 @@ function PromptBox({ text }: { text: string }) {
   const [state, setState] = useState<"idle" | "copied" | "selected">("idle");
 
   async function copy() {
-    try {
-      await navigator.clipboard.writeText(text);
-      setState("copied");
-    } catch {
-      const el = ref.current;
-      if (!el) return;
-      el.focus();
-      el.select();
-      el.setSelectionRange(0, text.length);
-      let ok = false;
-      try { ok = document.execCommand("copy"); } catch { /* not supported */ }
-      setState(ok ? "copied" : "selected");
-    }
+    if (await copyText(text)) setState("copied");
+    else { ref.current?.select(); setState("selected"); }
     setTimeout(() => setState((s) => (s === "copied" ? "idle" : s)), 1600);
   }
 
