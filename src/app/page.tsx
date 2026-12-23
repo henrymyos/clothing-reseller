@@ -121,7 +121,14 @@ export default function Home() {
     }));
   }
 
+  // "New item" sits next to Re-analyze: a slip would lose the photos, her edits and measurements.
+  const [last, setLast] = useState<{ photos: string[]; notes: string; done: Analyzed } | null>(null);
+  function bringBack() {
+    if (!last) return;
+    setPhotos(last.photos); setNotes(last.notes); setResult(last.done.result); setDraft(last.done.draft); setStatus("done"); setError(null);
+  }
   function startOver() {
+    if (result && draft) setLast({ photos, notes, done: { result, draft } });
     setPhotos([]); setNotes(""); setResult(null); setDraft(null); setStatus("idle"); setError(null);
   }
 
@@ -209,6 +216,11 @@ export default function Home() {
               {status === "loading" ? "Analyzing…" : result ? "Re-analyze" : "Analyze"}
             </button>
           </div>
+          {last && !result && !photos.length && !notes && !preparing && (
+            <p role="status" className="mt-1 text-sm text-muted">
+              Ready for the next item. <button type="button" onClick={bringBack} className="min-h-11 font-semibold text-cherry hover:underline">Undo: bring the last one back</button>
+            </p>
+          )}
         </Card>
 
         {error && <div className="mt-4 rounded-xl border border-cherry/30 bg-blush p-4 text-sm text-cherry-dark">{error}</div>}
