@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import type { AnalyzeResponse, Comps } from "@/lib/schema";
 import type { MySales } from "@/lib/sales";
@@ -19,6 +19,7 @@ import { clearedMessage, whatWasCleared } from "@/lib/savedFlag";
 import { StyledPhotos } from "@/components/StyledPhotos";
 import type { PromptItem } from "@/lib/stylePrompts";
 import { PhotoError, photoErrorMessage, preparePhoto } from "@/lib/heic";
+import { copyText } from "@/lib/copyText";
 import { resizeImage } from "@/lib/resizeImage";
 import { parseManualComps, repriceWithManual } from "@/lib/pricing";
 
@@ -223,7 +224,7 @@ export default function Home() {
           )}
         </Card>
 
-        {error && <div className="mt-4 rounded-xl border border-cherry/30 bg-blush p-4 text-sm text-cherry-dark">{error}</div>}
+        {error && <div role="alert" className="mt-4 rounded-xl border border-cherry/30 bg-blush p-4 text-sm text-cherry-dark">{error}</div>}
 
         {/* Hidden, not unmounted, during a re-analysis: if it fails, her edits are still there. */}
         {result && draft && <div hidden={status === "loading"}><Results key={runId} result={result} draft={draft} setDraft={setDraft} /></div>}
@@ -324,7 +325,7 @@ function Results({ result, draft, setDraft }: { result: AnalyzeResponse; draft: 
           </div>
           {parsedManual.error && <p id="manual-comps-error" className="mt-1 text-xs text-cherry">{parsedManual.error}</p>}
           {manual.length > 0 && (
-            <button type="button" onClick={clearManual} className="mt-1 text-xs text-muted underline hover:text-cherry">Remove these prices</button>
+            <button type="button" onClick={clearManual} className="mt-1 text-xs text-muted underline hover:text-cherry pointer-coarse:min-h-11">Remove these prices</button>
           )}
         </details>
       </Card>
@@ -381,8 +382,8 @@ function Results({ result, draft, setDraft }: { result: AnalyzeResponse; draft: 
         <Label>Condition & flaws</Label>
         <div className="mt-2 flex flex-wrap gap-2">
           {CONDITIONS.map((c) => (
-            <button key={c} type="button" onClick={() => set("condition", c)}
-              className={`rounded-full border px-3 py-1 text-sm ${draft.condition === c ? "border-cherry bg-cherry text-on-cherry" : "border-line-strong bg-surface"}`}>{c}</button>
+            <button key={c} type="button" aria-pressed={draft.condition === c} onClick={() => set("condition", c)}
+              className={`rounded-full border px-3 py-1 text-sm pointer-coarse:min-h-11 ${draft.condition === c ? "border-cherry bg-cherry text-on-cherry" : "border-line-strong bg-surface"}`}>{c}</button>
           ))}
         </div>
         <p className="mt-3 text-xs text-muted">
@@ -395,7 +396,7 @@ function Results({ result, draft, setDraft }: { result: AnalyzeResponse; draft: 
               <button type="button" onClick={() => set("flaws", draft.flaws.filter((_, j) => j !== i))} className="rounded-lg border border-line-strong px-3 text-sm" aria-label={`Remove flaw ${i + 1}`}>×</button>
             </div>
           ))}
-          <button type="button" onClick={() => set("flaws", [...draft.flaws, ""])} className="text-sm font-medium text-ink-soft hover:text-cherry">+ Add a flaw</button>
+          <button type="button" onClick={() => set("flaws", [...draft.flaws, ""])} className="text-sm font-medium text-ink-soft hover:text-cherry pointer-coarse:min-h-11">+ Add a flaw</button>
         </div>
       </Card>
 
@@ -560,12 +561,14 @@ function Field({ label, children }: { label: string; children: React.ReactNode }
   return <label className="mt-3 block text-sm"><span className="font-medium">{label}</span><div className="mt-1">{children}</div></label>;
 }
 function TextField({ label, value, onChange, warn }: { label: string; value: string; onChange: (v: string) => void; warn?: string }) {
+  const id = useId();
   return (
-    <label className="text-sm">
-      <span className="flex items-center justify-between font-medium">{label}<CopyButton text={value} label="Copy" /></span>
-      <input value={value} onChange={(e) => onChange(e.target.value)} className={`${input} mt-1 ${warn ? "border-honey" : ""}`} />
-      {warn && <span className="mt-1 block text-xs text-honey">{warn}</span>}
-    </label>
+    // The Copy button stays outside the label: inside it, the label would name and press the button, not the input.
+    <div className="text-sm">
+      <div className="flex items-center justify-between font-medium"><label htmlFor={id} className="grow">{label}</label><CopyButton text={value} label="Copy" name={`Copy ${label.toLowerCase()}`} /></div>
+      <input id={id} value={value} onChange={(e) => onChange(e.target.value)} aria-describedby={warn ? `${id}-warn` : undefined} className={`${input} mt-1 ${warn ? "border-honey" : ""}`} />
+      {warn && <span id={`${id}-warn`} className="mt-1 block text-xs text-honey">{warn}</span>}
+    </div>
   );
 }
 function SelectField({ label, value, options, onChange }: { label: string; value: string; options: readonly string[]; onChange: (v: string) => void }) {
@@ -587,9 +590,9 @@ function Chips({ label, options, value, max, onChange }: { label: string; option
           const on = value.includes(o);
           const full = !on && value.length >= max;
           return (
-            <button key={o} type="button" disabled={full}
+            <button key={o} type="button" disabled={full} aria-pressed={on}
               onClick={() => onChange(on ? value.filter((x) => x !== o) : [...value, o])}
-              className={`rounded-full border px-2.5 py-0.5 text-xs ${on ? "border-cherry bg-cherry text-on-cherry" : "border-line-strong bg-surface"} ${full ? "opacity-40" : ""}`}>
+              className={`rounded-full border px-2.5 py-0.5 text-xs pointer-coarse:min-h-9 pointer-coarse:px-3 ${on ? "border-cherry bg-cherry text-on-cherry" : "border-line-strong bg-surface"} ${full ? "opacity-40" : ""}`}>
               {o}
             </button>
           );
@@ -598,15 +601,20 @@ function Chips({ label, options, value, max, onChange }: { label: string; option
     </div>
   );
 }
-function CopyButton({ text, label, primary, onCopied }: { text: string; label: string; primary?: boolean; onCopied?: () => void }) {
-  const [done, setDone] = useState(false);
+function CopyButton({ text, label, name, primary, onCopied }: { text: string; label: string; name?: string; primary?: boolean; onCopied?: () => void }) {
+  const [state, setState] = useState<"copied" | "failed" | null>(null);
   return (
-    <button type="button"
-      onClick={async () => { try { await navigator.clipboard.writeText(text); onCopied?.(); setDone(true); setTimeout(() => setDone(false), 1400); } catch { /* clipboard blocked */ } }}
+    <button type="button" aria-label={state ? undefined : name}
+      onClick={async () => {
+        const ok = await copyText(text);
+        if (ok) onCopied?.();
+        setState(ok ? "copied" : "failed");
+        setTimeout(() => setState(null), 1400);
+      }}
       className={primary
-        ? "shrink-0 rounded-lg bg-cherry px-3 py-1.5 text-sm font-semibold text-on-cherry shadow-sm shadow-cherry/30 hover:bg-cherry-dark"
-        : "shrink-0 rounded px-1.5 text-xs font-normal text-muted hover:text-cherry"}>
-      {done ? "Copied!" : label}
+        ? "shrink-0 rounded-lg bg-cherry px-3 py-1.5 text-sm font-semibold text-on-cherry shadow-sm shadow-cherry/30 hover:bg-cherry-dark pointer-coarse:min-h-11"
+        : "shrink-0 rounded px-1.5 text-xs font-normal text-muted hover:text-cherry pointer-coarse:-my-3 pointer-coarse:min-h-11 pointer-coarse:px-3"}>
+      {state === "copied" ? "Copied!" : state === "failed" ? "Couldn't copy" : label}
     </button>
   );
 }
