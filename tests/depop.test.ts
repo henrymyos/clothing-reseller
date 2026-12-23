@@ -129,7 +129,10 @@ describe("pickHashtags", () => {
       .toEqual(["cable", "knit", "preppy", "90s", "striped"]);
   });
   it("falls back to safe defaults rather than fewer than 5", () => {
-    expect(pickHashtags([])).toEqual(["casual", "vintage", "indie", "streetwear", "winter"]);
+    expect(pickHashtags([])).toEqual(["casual", "indie", "streetwear", "normcore", "minimalist"]);
+    // A modern tank isn't vintage or for winter; a 90s one is vintage.
+    expect(pickHashtags(["surfer"], { age: "Modern", text: "blue tank top" })).toEqual(["surfer", "casual", "indie", "streetwear", "normcore"]);
+    expect(pickHashtags(["surfer"], { age: "80s" })).toEqual(["surfer", "casual", "vintage", "indie", "streetwear"]);
     expect(new Set(pickHashtags(["casual", "casual", "casual"])).size).toBe(5);
   });
 });
