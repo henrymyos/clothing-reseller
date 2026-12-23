@@ -118,7 +118,9 @@ export function rankKeywords(chosen: string[], hints: { styles?: string[]; age?:
 /** Exactly 5 hashtags from her word bank: the top-ranked keywords, then safe defaults. */
 export function pickHashtags(chosen: string[], hints: { styles?: string[]; age?: string; text?: string } = {}): Hashtag[] {
   const out: string[] = rankKeywords(chosen, hints).slice(0, MAX_HASHTAGS);
-  for (const d of ["casual", "vintage", "indie", "streetwear", "winter"]) if (out.length < MAX_HASHTAGS && !out.includes(d)) out.push(d);
+  // The fill-ins can't claim an age or a season the item may not have.
+  const old = hints.age && hints.age !== "Modern" ? ["vintage"] : [];
+  for (const d of ["casual", ...old, "indie", "streetwear", "normcore", "minimalist"]) if (out.length < MAX_HASHTAGS && !out.includes(d)) out.push(d);
   return out as Hashtag[];
 }
 
