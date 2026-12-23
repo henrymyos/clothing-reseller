@@ -66,7 +66,7 @@ export default function Shop() {
             <div className="mt-3 flex flex-wrap gap-1.5 text-xs">
               {[report && ["next", "What to do next"], report && ["orders", "Past orders"], sales && ["depop", "Depop orders"], report && ["stock", "Stock"], ["data", "Your data"]]
                 .filter((x): x is string[] => !!x)
-                .map(([id, label]) => <a key={id} href={`#${id}`} className="rounded-full border border-line-strong bg-surface px-2.5 py-1 font-medium text-ink-soft hover:border-cherry/50 hover:text-cherry">{label}</a>)}
+                .map(([id, label]) => <a key={id} href={`#${id}`} className="rounded-full border border-line-strong bg-surface px-2.5 py-1 font-medium text-ink-soft hover:border-cherry/50 pointer-coarse:py-2.5 hover:text-cherry">{label}</a>)}
             </div>
           )}
         </header>
@@ -245,15 +245,28 @@ function DepopOrders({ sales }: { sales: Sale[] }) {
   );
 }
 
+// What an import or Remove just did; `undo` is the data it replaced or removed.
+type Msg<T> = { text: string; bad?: boolean; undo?: T | null };
+function ImportMsg<T>({ msg, onUndo }: { msg: Msg<T> | null; onUndo: (v: T) => void }) {
+  if (!msg) return null;
+  const { undo } = msg;
+  return (
+    <p role="status" className={`mt-2 text-xs ${msg.bad ? "text-cherry" : "text-sage"}`}>
+      {msg.text}
+      {undo && <> <button type="button" onClick={() => onUndo(undo)} className="min-h-11 px-1 font-semibold text-cherry underline">Undo</button></>}
+    </p>
+  );
+}
+
 // Her Depop sales export (sizes, brands, full titles). Also prices new listings.
 function OrdersImport({ store, onChange }: { store: SalesStore | null; onChange: (v: SalesStore | null) => void }) {
   const ref = useRef<HTMLInputElement>(null);
-  const [msg, setMsg] = useState<{ text: string; bad?: boolean } | null>(null);
+  const [msg, setMsg] = useState<Msg<SalesStore> | null>(null);
   async function onFile(f: File) {
     const r = importSalesCsv(await f.text());
     if ("error" in r) { setMsg({ text: r.error, bad: true }); return; }
     onChange({ sales: r.sales, fileName: f.name, importedAt: Date.now() });
-    setMsg({ text: `Loaded ${r.sales.length} orders${r.skipped ? ` (${r.skipped} rows without a price skipped)` : ""}.` });
+    setMsg({ text: `Loaded ${r.sales.length} orders${r.skipped ? ` (${r.skipped} rows without a price skipped)` : ""}.`, undo: store });
   }
   return (
     <div className="rounded-2xl border border-line bg-surface p-4 card-shadow">
@@ -263,11 +276,11 @@ function OrdersImport({ store, onChange }: { store: SalesStore | null; onChange:
           <p className="text-xs text-muted">{store ? `${store.sales.length} orders · ${store.fileName}` : "A CSV of your Depop sales — sizes, brands and full titles. Also used to price new listings."}</p>
         </div>
         <div className="flex shrink-0 gap-2">
-          {store && <button type="button" onClick={() => { onChange(null); setMsg({ text: "Depop orders removed from this device." }); }} className="min-h-11 rounded-lg px-2 py-1.5 text-xs text-muted hover:text-cherry">Remove</button>}
+          {store && <button type="button" onClick={() => { onChange(null); setMsg({ text: "Depop orders removed from this device.", undo: store }); }} className="min-h-11 rounded-lg px-2 py-1.5 text-xs text-muted hover:text-cherry">Remove</button>}
           <button type="button" onClick={() => ref.current?.click()} className="min-h-11 rounded-lg border border-line-strong px-3 py-1.5 text-xs font-semibold hover:bg-blush">{store ? "Update" : "Import"}</button>
         </div>
       </div>
-      {msg && <p className={`mt-2 text-xs ${msg.bad ? "text-cherry" : "text-sage"}`}>{msg.text}</p>}
+      <ImportMsg msg={msg} onUndo={(v) => { onChange(v); setMsg({ text: "Put back." }); }} />
       <input ref={ref} type="file" accept=".csv,text/csv" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) void onFile(f); e.target.value = ""; }} />
     </div>
   );
@@ -289,14 +302,14 @@ function ImportCard({ store, onChange }: { store: InventoryStore | null; onChang
   const [paste, setPaste] = useState("");
   const [link, setLink] = useState("");
   const [busy, setBusy] = useState(false);
-  const [msg, setMsg] = useState<{ text: string; bad?: boolean } | null>(null);
+  const [msg, setMsg] = useState<Msg<InventoryStore> | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
 
   function take(text: string, source: string, sheetUrl?: string) {
     const r = importInventory(text);
     if ("error" in r) { setMsg({ text: r.error, bad: true }); return; }
     onChange({ items: r.items, source, sheetUrl, importedAt: Date.now() });
-    setMsg({ text: `Loaded ${r.items.length} items${r.skipped ? ` (${r.skipped} empty rows skipped)` : ""}.` });
+    setMsg({ text: `Loaded ${r.items.length} items${r.skipped ? ` (${r.skipped} empty rows skipped)` : ""}.`, undo: store });
     setOpen(false); setPaste("");
   }
   async function fromLink(url: string) {
@@ -351,11 +364,11 @@ function ImportCard({ store, onChange }: { store: InventoryStore | null; onChang
           <p className="text-muted">
             Needs at least an item name and a cost column; sold?, SKU, purchase/listing/selling dates, listing/selling price and revenue (payout) are used when present.
             Stored on this device only.
-            {store && <> · <button type="button" onClick={() => { onChange(null); setMsg({ text: "Inventory removed from this device." }); }} className="underline hover:text-cherry">Remove it</button></>}
+            {store && <> · <button type="button" onClick={() => { onChange(null); setMsg({ text: "Inventory removed from this device.", undo: store }); }} className="underline hover:text-cherry pointer-coarse:min-h-11">Remove it</button></>}
           </p>
         </div>
       )}
-      {msg && <p className={`mt-2 text-xs ${msg.bad ? "text-cherry" : "text-sage"}`}>{msg.text}</p>}
+      <ImportMsg msg={msg} onUndo={(v) => { onChange(v); setMsg({ text: "Put back." }); }} />
       <input ref={fileRef} type="file" accept=".csv,.tsv,text/csv,text/tab-separated-values" className="hidden"
         onChange={async (e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) take(await f.text(), f.name); }} />
     </div>
