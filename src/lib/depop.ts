@@ -234,14 +234,27 @@ const MIN_STYLE_WORDS = 3;
 
 const GARMENT_WORDS = /^(carpenter|bootcut|straight|wide|baggy|boxy|relaxed|cropped|oversized|v-neck|mock|turtleneck|puffer|bomber|board|basketball|athletic|striped|plaid|knit|graphic|waffle|thermal|henley|long|short|quarter|zip|crewneck|crew|sweatshirt|hoodie|sweater|cardigan|tee|t-shirt|shirt|polo|jersey|tank|top|blouse|jeans|denim|pants|trousers|joggers|cargo|cargos|shorts|skirt|dress|jacket|coat|fleece|vest|windbreaker|track|button|flannel|corduroy|cable)$/i;
 
+const wordKey = (w: string) => w.toLowerCase().replace(/[^a-z0-9]/g, "");
+
+// Where the brand sits in the first line ([start, end), or [0, 0] if it isn't there),
+// so "Navy" in Old Navy isn't read as the colour and nothing is put inside the name.
+function brandSpan(words: string[], brand: string): [number, number] {
+  const b = brand.trim().split(/\s+/).map(wordKey);
+  if (!b[0] || /^(unbranded|unknown)$/i.test(brand.trim())) return [0, 0];
+  const start = words.findIndex((_, i) => b.every((w, j) => wordKey(words[i + j] ?? "") === w));
+  return start < 0 ? [0, 0] : [start, start + b.length];
+}
+
 // Make sure the first line reads like hers and carries enough search words: a
 // colour, then style words, then the item. Missing pieces come from the item's
 // own colour, style tags and hashtags. "Old Navy waffle knit thermal" →
 // "Old Navy gray indie skater waffle knit thermal".
-export function enrichHeadline(headline: string, candidates: string[], color = ""): string {
+export function enrichHeadline(headline: string, candidates: string[], color = "", brand = ""): string {
   const words = headline.trim().split(/\s+/).filter(Boolean);
   if (!words.length) return headline;
-  const key = (w: string) => w.toLowerCase().replace(/[^a-z0-9]/g, "");
+  const key = wordKey;
+  const [bStart, bEnd] = brandSpan(words, brand);
+  const inBrand = (i: number) => i >= bStart && i < bEnd;
   const has = new Set(words.map((w) => STYLE_WORDS[key(w)]).filter(Boolean));
   const add: string[] = [];
   for (const c of candidates) {
@@ -251,10 +264,10 @@ export function enrichHeadline(headline: string, candidates: string[], color = "
   }
   // Where her lines put these: after the colour; with no colour, before the garment words.
   let at = -1;
-  for (let i = 0; i < Math.min(words.length, 7); i++) if (COLOR_WORDS.test(words[i].replace(/[^a-z]/gi, ""))) at = i + 1;
+  for (let i = 0; i < Math.min(words.length, 7); i++) if (!inBrand(i) && COLOR_WORDS.test(words[i].replace(/[^a-z]/gi, ""))) at = i + 1;
   const needColor = at < 0 && color.trim() && !/^multi$/i.test(color.trim());
   if (at < 0) {
-    const g = words.findIndex((w, i) => i > 0 && GARMENT_WORDS.test(w.replace(/[^a-z-]/gi, "")));
+    const g = words.findIndex((w, i) => i > 0 && !inBrand(i) && GARMENT_WORDS.test(w.replace(/[^a-z-]/gi, "")));
     at = g > 0 ? g : words.length;
   }
   const insert = [...(needColor ? [color.trim().toLowerCase()] : []), ...add];
@@ -274,7 +287,8 @@ export const MAX_HEADLINE_WORDS = 22;
  */
 export function insertKeywords(headline: string, extras: string[], brand = ""): string {
   const words = headline.trim().split(/\s+/).filter(Boolean);
-  const key = (w: string) => w.toLowerCase().replace(/[^a-z0-9]/g, "");
+  const key = wordKey;
+  const [bStart, bEnd] = brandSpan(words, brand);
   const present = new Set(words.map(key));
   const add = extras.map(key).filter((k, i, a) => k && !present.has(k) && a.indexOf(k) === i)
     .slice(0, Math.max(0, MAX_HEADLINE_WORDS - words.length));
@@ -284,15 +298,13 @@ export function insertKeywords(headline: string, extras: string[], brand = ""): 
     return !!STYLE_WORDS[k] || (BANK.has(k) && !GARMENT_WORDS.test(k));
   };
   // The style run sits before the item words; insert after its last word.
-  const g0 = words.findIndex((w, i) => i > 0 && GARMENT_WORDS.test(w.replace(/[^a-z-]/gi, "")));
+  const g0 = words.findIndex((w, i) => i > 0 && i >= bEnd && GARMENT_WORDS.test(w.replace(/[^a-z-]/gi, "")));
   let at = -1;
-  for (let i = (g0 > 0 ? g0 : words.length) - 1; i >= 0 && at < 0; i--) if (isStyle(words[i])) at = i + 1;
+  for (let i = (g0 > 0 ? g0 : words.length) - 1; i >= bEnd && at < 0; i--) if (isStyle(words[i])) at = i + 1;
   if (at < 0) {
     // After the brand (if the line starts with it), then after a colour word right behind it.
-    const b = brand.trim().split(/\s+/).filter(Boolean);
-    const startsWithBrand = b.length > 0 && !/^(unbranded|unknown)$/i.test(brand.trim())
-      && b.every((w, i) => key(words[i] ?? "") === key(w));
-    at = startsWithBrand ? b.length : 0;
+    const startsWithBrand = bStart === 0 && bEnd > 0;
+    at = startsWithBrand ? bEnd : 0;
     for (let i = at; i < Math.min(words.length, at + 3); i++) if (COLOR_WORDS.test(words[i].replace(/[^a-z]/gi, ""))) at = i + 1;
     if (!startsWithBrand && at === 0) {
       const g = words.findIndex((w, i) => i > 0 && GARMENT_WORDS.test(w.replace(/[^a-z-]/gi, "")));
