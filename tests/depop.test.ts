@@ -95,6 +95,10 @@ describe("enrichHeadline", () => {
     expect(line("Black Diamond fleece jacket", "Black Diamond")).toBe("Black Diamond grey indie skater winter fleece jacket");
     expect(line("Old Navy navy knit thermal", "Old Navy")).toBe("Old Navy navy indie skater winter knit thermal");
     expect(insertKeywords("Vintage Havana floral tank", ["winter"], "Vintage Havana")).toBe("Vintage Havana winter floral tank");
+    // the brand isn't first: its colour and garment words still aren't places to insert
+    expect(insertKeywords("Vintage Black Diamond jacket", ["winter"], "Black Diamond")).toBe("Vintage Black Diamond winter jacket");
+    expect(insertKeywords("Vintage Knit Works sweater", ["winter"], "Knit Works")).toBe("Vintage Knit Works winter sweater");
+    expect(insertKeywords("Vintage US Polo Assn shirt", ["winter"], "US Polo Assn")).toBe("Vintage US Polo Assn winter shirt");
   });
   it("adds style words after the colour, like her listings", () => {
     expect(enrichHeadline("Old Navy gray waffle knit thermal long sleeve casual shirt", ["Casual", "Indie", "thermal", "skate", "winter"]))
