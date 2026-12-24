@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import {
   analyzeInventory, breakEvenPrice, cleanInventory, importInventory, inventoryToSales, itemGroup,
-  mapInventoryColumns, nextSku, reportCsv, sheetRow, type InvItem,
+  mapInventoryColumns, matchesSearch, nextSku, reportCsv, sheetRow, type InvItem,
 } from "@/lib/inventory";
 import { MAX_SALES, importSalesCsv, matchMySales, parseDate } from "@/lib/sales";
 import { DEFAULT_FEES, profit } from "@/lib/depop";
@@ -263,5 +263,13 @@ describe("sold rows with something missing", () => {
     expect(r.issues).toContain("1 item is marked sold with no selling price, so it counts as unsold (1).");
     expect(r.issues).toContain("1 sold item has no selling date, so it's missing from the monthly totals and under \"No date\" in the yearly ones (2).");
     expect(r.stale.map((x) => x.item.sku)).toEqual(["3"]);
+  });
+});
+
+describe("matchesSearch", () => {
+  const item = { sku: "0189", name: "Levi's 501 grey T-shirt" };
+  it("finds words in any order, whatever the punctuation", () => {
+    for (const q of ["", "  ", "shirt grey", "levis", "Levi\u2019s 501", "tshirt", "t shirt", "t-shirt", "0189", "018 levi"]) expect(matchesSearch(item, q), q).toBe(true);
+    for (const q of ["levis blue", "0190", "hoodie"]) expect(matchesSearch(item, q), q).toBe(false);
   });
 });
