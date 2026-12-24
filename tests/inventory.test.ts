@@ -54,6 +54,15 @@ describe("importing her sheet", () => {
     expect("items" in r && r.items.map((i) => [i.name, i.cost, i.listed])).toEqual([['Nike tee small "hole"', 4, "2026-07-18"], ['Dickies 32" jeans', 5, "2026-07-09"], ['"Vintage" tee', 6, ""]]);
   });
 
+  it("keeps rows apart when a cell is only a ditto mark", () => {
+    const r = importInventory('SKU\tItem name\tBrand\tCost\n1\tGap tee\tGap\t3\n2\tGap hoodie\t"\t4\n3\tGap polo\t"\t5\n4\tGap jeans\tGap 32"\t6');
+    expect("items" in r && r.items.map((i) => [i.name, i.cost])).toEqual([["Gap tee", 3], ["Gap hoodie", 4], ["Gap polo", 5], ["Gap jeans", 6]]);
+  });
+  it("reads a paste whose very first cell has a line break", () => {
+    const r = importInventory('"Item\nname"\tCost\nGap tee, blue\t3\n');
+    expect("items" in r && r.items.map((i) => [i.name, i.cost])).toEqual([["Gap tee, blue", 3]]);
+  });
+
   it("explains a sheet it can't use", () => {
     expect(importInventory("Buyer\tAddress\nJane\t1 Main")).toEqual({ error: expect.stringMatching(/name and a cost/) });
   });
