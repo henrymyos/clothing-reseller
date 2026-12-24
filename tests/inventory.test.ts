@@ -28,7 +28,9 @@ describe("the year turning", () => {
     expect(r.years).toEqual([
       { year: "2026", sold: 2, sales: 40, fees: 4, cost: 6, profit: 30 },
       { year: "2025", sold: 1, sales: 20, fees: 2, cost: 4, profit: 14 },
+      { year: "", sold: 1, sales: 50, fees: 5, cost: 1, profit: 44 },
     ]);
+    expect(r.years.reduce((s, y) => s + y.profit, 0)).toBe(r.totals.profit);
   });
   it("keeps the newest sales when an export is over the limit, whichever way it's sorted", () => {
     const row = (_: unknown, i: number) => `Tee ${i},10,${new Date(Date.UTC(2023, 0, 1 + i)).toISOString().slice(0, 10)}`;
@@ -259,7 +261,7 @@ describe("sold rows with something missing", () => {
     // Kept through a save and reload.
     const r = analyzeInventory(cleanInventory(JSON.parse(JSON.stringify(got.items))), "2026-10-01");
     expect(r.issues).toContain("1 item is marked sold with no selling price, so it counts as unsold (1).");
-    expect(r.issues).toContain("1 sold item has no selling date, so it's missing from the monthly totals (2).");
+    expect(r.issues).toContain("1 sold item has no selling date, so it's missing from the monthly totals and under \"No date\" in the yearly ones (2).");
     expect(r.stale.map((x) => x.item.sku)).toEqual(["3"]);
   });
 });
