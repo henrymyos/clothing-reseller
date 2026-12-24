@@ -42,6 +42,13 @@ describe("importing her sheet", () => {
     if (!("items" in r)) throw new Error(r.error);
     expect(r.items.map((i) => [i.name, i.sold])).toEqual([["Levi's jeans, 501", true], ["Plain tee", false]]);
   });
+  it("names items left out for a missing cost, and takes 0 as a cost", () => {
+    const r = importInventory("SKU,Name,Cost\n0001,Gap tee,4\n0002,Gifted hoodie,\n,Closet jeans,\n0003,Free polo,$0.00\n,,\n0004,,\n");
+    if (!("items" in r)) throw new Error(r.error);
+    expect(r.items.map((i) => [i.sku, i.cost])).toEqual([["0001", 4], ["0003", 0]]);
+    expect(r.noCost).toEqual(["0002", "Closet jeans"]);
+    expect(r.skipped).toBe(1);
+  });
   it("explains a sheet it can't use", () => {
     expect(importInventory("Buyer\tAddress\nJane\t1 Main")).toEqual({ error: expect.stringMatching(/name and a cost/) });
   });

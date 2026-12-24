@@ -62,7 +62,8 @@ export function mapInventoryColumns(header: string[]): Cols | null {
   return c;
 }
 
-export function importInventory(text: string): { items: InvItem[]; skipped: number } | { error: string } {
+// noCost: items left out because nothing says what she paid (0 counts as a cost).
+export function importInventory(text: string): { items: InvItem[]; skipped: number; noCost: string[] } | { error: string } {
   // Pasted from Google Sheets → tab-separated; a downloaded file → CSV.
   const firstLine = text.split(/\r?\n/, 1)[0] ?? "";
   const rows = firstLine.includes("\t")
@@ -79,10 +80,12 @@ export function importInventory(text: string): { items: InvItem[]; skipped: numb
   const get = (r: string[], i: number) => (i >= 0 ? (r[i] ?? "").trim() : "");
   const items: InvItem[] = [];
   let skipped = 0;
+  const noCost: string[] = [];
   for (const r of rows.slice(headerAt + 1)) {
     const name = get(r, c.name).replace(/\s+/g, " ").slice(0, 200);
     const cost = money(get(r, c.cost)) ?? (get(r, c.cost) ? 0 : null);
-    if (!name || cost == null) { skipped++; continue; }
+    if (!name) { skipped++; continue; }
+    if (cost == null) { noCost.push(get(r, c.sku) || name); continue; }
     const soldPrice = money(get(r, c.soldPrice));
     const soldDate = parseDate(get(r, c.soldDate));
     const flag = get(r, c.sold).toLowerCase();
@@ -103,7 +106,7 @@ export function importInventory(text: string): { items: InvItem[]; skipped: numb
     });
   }
   if (!items.length) return { error: "No items with a name and cost were found in that sheet." };
-  return { items: items.slice(0, MAX_ITEMS), skipped };
+  return { items: items.slice(0, MAX_ITEMS), skipped, noCost };
 }
 
 // Defensive check on anything read back from storage.
