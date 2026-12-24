@@ -271,7 +271,7 @@ function OrdersImport({ store, onChange }: { store: SalesStore | null; onChange:
     if ("error" in r) { setMsg({ text: r.error, bad: true }); return; }
     const merged = mergeSales(store?.sales ?? [], r.sales);
     const kept = onChange({ sales: merged.sales, fileName: f.name, importedAt: Date.now() });
-    setMsg({ text: `Loaded ${r.sales.length} orders${r.skipped ? ` (${r.skipped} rows without a price skipped)` : ""}.${merged.kept ? ` Kept ${merged.kept} from other dates.` : ""}${kept ? "" : NOT_KEPT}`, bad: !kept, undo: store });
+    setMsg({ text: `Loaded ${r.sales.length} orders${r.skipped ? ` (${r.skipped} rows without a price skipped)` : ""}.${merged.kept ? ` Kept ${merged.kept} loaded before that this file doesn't cover.` : ""}${kept ? "" : NOT_KEPT}`, bad: !kept, undo: store });
   }
   return (
     <div className="rounded-2xl border border-line bg-surface p-4 card-shadow">
