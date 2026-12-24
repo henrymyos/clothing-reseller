@@ -126,7 +126,9 @@ export async function withModelFallback<T>(
       lastError = e;
       // Cut short by the deadline is no sign of a stall unless the model had at least half its usual time.
       const cutShort = kind === "slow" && deadline - t < timeoutMs / 2;
-      if (!cutShort) skipUntil.set(id, Date.now() + (kind === "tier" ? TIER_SKIP_MS : kind === "down" ? DOWN_SKIP_MS : RATE_SKIP_MS));
+      // One answer that didn't fit the form is a bad roll, not an outage: the next item may use the model again.
+      const garbled = errorField(e, "name") === "AI_NoObjectGeneratedError";
+      if (!cutShort) skipUntil.set(id, Date.now() + (kind === "tier" ? TIER_SKIP_MS : kind === "down" && !garbled ? DOWN_SKIP_MS : RATE_SKIP_MS));
       const where = isDirectModel(id) ? "Google's free tier" : "this AI Gateway tier";
       const why = kind === "tier" ? `unavailable on ${where}` : kind === "rate" ? "rate-limited" : kind === "down" ? `failed (${e instanceof Error ? e.message.slice(0, 120) : "error"})` : "timed out";
       console.warn(`${id} ${why} (${Date.now() - t}ms), trying next fallback`);
