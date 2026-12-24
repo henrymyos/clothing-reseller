@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { INVENTORY_KEY, readInventory, saveInventory, readShopSettings, saveShopSettings } from "@/lib/inventoryStore";
 import { SALES_KEY, readSales, saveSales } from "@/lib/salesStore";
+import { rememberSaved } from "@/lib/savedFlag";
 import { DEFAULT_SETTINGS } from "@/lib/inventory";
 
 // Her inventory and sales live only in localStorage: a bad read must never throw
@@ -46,6 +47,36 @@ describe("inventory store", () => {
     expect(saveSales({ sales: [], fileName: "", importedAt: 0 })).toBe(false);
     expect(saveInventory(null)).toBe(true);
     expect(readShopSettings()).toEqual({ assumeBoosted: DEFAULT_SETTINGS.assumeBoosted, staleDays: DEFAULT_SETTINGS.staleDays });
+  });
+});
+
+// A wrong record makes the app blame Safari for data it never kept, or miss a real wipe.
+describe("rememberSaved", () => {
+  const inv = { items: [{ name: "Tee", cost: 1 } as never], source: "sheet", importedAt: 1 };
+  const orders = { sales: [{ title: "Tee", price: 9 } as never], fileName: "s.csv", importedAt: 1 };
+  const full = () => vi.stubGlobal("localStorage", { ...localStorage, setItem: () => { throw new Error("full"); } });
+  const recorded = () => {
+    let body = "";
+    vi.stubGlobal("fetch", async (_: string, init: { body: string }) => { body = init.body; return new Response(); });
+    rememberSaved();
+    return JSON.parse(body);
+  };
+  it("leaves out an import the browser couldn't keep, also after the other one saves", () => {
+    const { setItem } = localStorage;
+    full();
+    expect(saveInventory(inv)).toBe(false);
+    vi.stubGlobal("localStorage", { ...localStorage, setItem });
+    expect(saveSales(orders)).toBe(true);
+    expect(recorded()).toEqual({ inventory: false, sales: true });
+  });
+  it("still counts the older copy when an update doesn't fit", () => {
+    saveInventory(inv); saveSales(orders);
+    full();
+    expect(saveInventory({ ...inv, importedAt: 2 })).toBe(false);
+    expect(saveSales({ ...orders, importedAt: 2 })).toBe(false);
+    expect(recorded()).toEqual({ inventory: true, sales: true });
+    saveInventory(null);
+    expect(recorded()).toEqual({ inventory: false, sales: true });
   });
 });
 
