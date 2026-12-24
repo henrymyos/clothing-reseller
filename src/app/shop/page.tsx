@@ -15,7 +15,8 @@ const usd = (n: number | null | undefined, digits = 2) =>
   n == null ? "—" : `${n < 0 ? "−" : ""}$${Math.abs(n).toFixed(digits)}`;
 const pct = (n: number | null | undefined) => (n == null ? "—" : `${Math.round(n * 100)}%`);
 const monthName = (m: string) => new Date(`${m}-15T12:00:00`).toLocaleString("en-US", { month: "short", year: "numeric" });
-const shortDate = (d: string) => (d ? new Date(`${d}T12:00:00`).toLocaleDateString("en-US", { month: "short", day: "numeric" }) : "");
+// With the year once it isn't this one: last January's trip and this January's would read the same.
+const shortDate = (d: string) => (d ? new Date(`${d}T12:00:00`).toLocaleDateString("en-US", { month: "short", day: "numeric", year: d.startsWith(`${new Date().getFullYear()}-`) ? undefined : "numeric" }) : "");
 const inline = input.replace("w-full ", "w-auto ");
 const todayIso = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
 
@@ -107,6 +108,7 @@ export default function Shop() {
               </div>
             )}
             <FeesCard r={report} />
+            <Years r={report} />
             <Months r={report} />
             <Groups r={report} />
             <Hauls r={report} />
@@ -474,6 +476,18 @@ function Table({ head, rows }: { head: string[]; rows: (string | number)[][] }) 
       </table>
     </div>
     </>
+  );
+}
+
+function Years({ r }: { r: Report }) {
+  if (!r.years.length) return null;
+  return (
+    <Card>
+      <Label>By year</Label>
+      <p className="mt-1 text-xs text-muted">An item counts in the year it sold, with what you paid for it whenever you bought it.</p>
+      <Table head={["Year", "Sold", "Sales", "Depop fees", "Paid for them", "Profit"]}
+        rows={r.years.map((y) => [y.year, y.sold, usd(y.sales), usd(y.fees), usd(y.cost), usd(y.profit)])} />
+    </Card>
   );
 }
 

@@ -3,7 +3,7 @@ import {
   analyzeInventory, breakEvenPrice, cleanInventory, importInventory, inventoryToSales, itemGroup,
   mapInventoryColumns, nextSku, reportCsv, sheetRow, type InvItem,
 } from "@/lib/inventory";
-import { matchMySales, parseDate } from "@/lib/sales";
+import { MAX_SALES, importSalesCsv, matchMySales, parseDate } from "@/lib/sales";
 import { DEFAULT_FEES, profit } from "@/lib/depop";
 
 // Shaped like a reseller's tracking sheet (made-up items) pasted from Google Sheets (tab-separated),
@@ -20,7 +20,36 @@ const SHEET = [
   "FALSE\t\t\t\t\t\t\t\t\t\t\t\t",
 ].join("\n");
 
+describe("the year turning", () => {
+  it("adds up each year an item sold in, whenever it was bought", () => {
+    const sold = (soldDate: string, soldPrice: number, revenue: number, cost: number): InvItem =>
+      ({ sku: "", name: "Tee", cost, purchased: "2025-11-02", listed: "2025-11-03", listPrice: soldPrice, sold: true, soldDate, soldPrice, revenue });
+    const r = analyzeInventory([sold("2025-12-31", 20, 18, 4), sold("2026-01-01", 30, 27, 5), sold("2026-06-01", 10, 9, 1), sold("", 50, 45, 1)], "2026-12-24");
+    expect(r.years).toEqual([
+      { year: "2026", sold: 2, sales: 40, fees: 4, cost: 6, profit: 30 },
+      { year: "2025", sold: 1, sales: 20, fees: 2, cost: 4, profit: 14 },
+    ]);
+  });
+  it("keeps the newest sales when an export is over the limit, whichever way it's sorted", () => {
+    const row = (_: unknown, i: number) => `Tee ${i},10,${new Date(Date.UTC(2023, 0, 1 + i)).toISOString().slice(0, 10)}`;
+    const rows = Array.from({ length: MAX_SALES + 5 }, row);
+    for (const lines of [rows, [...rows].reverse()]) {
+      const r = importSalesCsv(["Item,Price,Date", ...lines].join("\n"));
+      if (!("sales" in r)) throw new Error(r.error);
+      expect(r.sales).toHaveLength(MAX_SALES);
+      expect(r.sales.at(-1)!.title).toBe(`Tee ${MAX_SALES + 4}`);
+      expect(r.sales[0].title).toBe("Tee 5");
+    }
+  });
+});
+
 describe("importing her sheet", () => {
+  it("leaves out an item whose cost isn't known yet instead of calling it free", () => {
+    const r = importInventory("Name,Cost\nA,?\nB,TBD\nC,#N/A\nD,0\nE,$0.00\nF,free\nG,$ -\nH,$1.05");
+    if (!("items" in r)) throw new Error(r.error);
+    expect(r.noCost).toEqual(["A", "B", "C"]);
+    expect(r.items.map((i) => i.cost)).toEqual([0, 0, 0, 0, 1.05]);
+  });
   it("maps her column names", () => {
     const c = mapInventoryColumns(SHEET.split("\n")[0].split("\t"))!;
     expect(c).toMatchObject({ sold: 0, sku: 1, name: 2, cost: 3, purchased: 4, listed: 5, listPrice: 6, soldDate: 7, soldPrice: 8, revenue: 9 });

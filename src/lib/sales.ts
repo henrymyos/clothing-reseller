@@ -124,6 +124,8 @@ export function importSalesCsv(text: string): { sales: Sale[]; skipped: number }
     sales.push({ title, price, brand: get(r, c.brand).slice(0, 60), category: get(r, c.category).slice(0, 60), size: get(r, c.size).slice(0, 20), date: parseDate(get(r, c.date)) });
   }
   if (!sales.length) return { error: "No sold items with a price were found in that file." };
+  // Oldest first, so an export that lists the newest first doesn't lose its newest sales to the limit.
+  if (sales.length > MAX_SALES) sales.sort((a, b) => a.date.localeCompare(b.date));
   return { sales: sales.slice(-MAX_SALES), skipped };
 }
 

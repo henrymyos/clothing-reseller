@@ -86,7 +86,8 @@ export function importInventory(text: string): { items: InvItem[]; skipped: numb
   const noCost: string[] = [];
   for (const r of rows.slice(headerAt + 1)) {
     const name = get(r, c.name).replace(/\s+/g, " ").slice(0, 200);
-    const cost = money(get(r, c.cost)) ?? (get(r, c.cost) ? 0 : null);
+    // "0", "free" and the "$ -" an accounting format shows for zero are a cost of 0; "?" or "TBD" isn't one.
+    const cost = money(get(r, c.cost)) ?? (/^\D*0+([.,]0+)?\D*$|^free$|^\$?\s*-\s*$/i.test(get(r, c.cost)) ? 0 : null);
     if (!name) { skipped++; continue; }
     if (cost == null) { noCost.push(get(r, c.sku) || name); continue; }
     const soldPrice = money(get(r, c.soldPrice));
@@ -253,6 +254,7 @@ export type Report = {
     estimatedPayouts: number;
   };
   months: { month: string; sold: number; sales: number; profit: number; spent: number }[];
+  years: { year: string; sold: number; sales: number; fees: number; cost: number; profit: number }[]; // by year sold, newest first
   groups: GroupStat[];
   hauls: Haul[];
   best: ItemCalc[];
@@ -281,6 +283,12 @@ export function analyzeInventory(raw: InvItem[], today: string, s: Settings = DE
   for (const i of sold) if (i.soldDate) { const m = mOf(i.soldDate.slice(0, 7)); m.sold++; m.sales = r2(m.sales + i.soldPrice!); m.profit = r2(m.profit + i.profit!); }
   for (const i of items) if (i.purchased) { const m = mOf(i.purchased.slice(0, 7)); m.spent = r2(m.spent + i.cost); }
   const months = [...monthMap.values()].sort((a, b) => a.month.localeCompare(b.month));
+
+  const years = [...new Set(sold.map((i) => i.soldDate.slice(0, 4)).filter(Boolean))].sort().reverse().map((year) => {
+    const xs = sold.filter((i) => i.soldDate.startsWith(year));
+    const sales = sum(xs.map((i) => i.soldPrice!)), paid = sum(xs.map((i) => i.payout!)), cost = sum(xs.map((i) => i.cost));
+    return { year, sold: xs.length, sales, fees: r2(sales - paid), cost, profit: r2(paid - cost) };
+  });
 
   // Sourcing trips: everything bought on the same day.
   const hauls: Haul[] = groupStats(items.filter((i) => i.purchased), (i) => i.purchased).map((g) => {
@@ -348,6 +356,7 @@ export function analyzeInventory(raw: InvItem[], today: string, s: Settings = DE
       estimatedPayouts: est,
     },
     months,
+    years,
     groups: groupStats(items, (i) => i.group).sort((a, b) => b.sold + b.unsold - (a.sold + a.unsold)),
     hauls,
     best: byProfit.slice(0, 5),
