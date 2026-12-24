@@ -31,7 +31,7 @@ npm test                     # unit tests (vitest)
    Condition`) — no AI. Fixed rules decide what counts: same garment family; same brand for
    real brands; shared design (or same blank maker) for blanks; kids only vs kids; UK £
    listings skipped; price outliers trimmed.
-4. **Her sales** (`src/lib/sales.ts`): the seller imports her own Depop sales export (CSV) once;
+4. **Her sales** (`src/lib/sales.ts`): the seller imports her own Depop sales export (CSV); a later export replaces the dates it covers and keeps the rest;
    it's parsed in the browser, only item/brand/category/size/price/date are kept (buyer details
    are dropped), stored in localStorage, and sent with each analysis. Her sold items like this one
    are matched with the same rules and are the strongest price signal.

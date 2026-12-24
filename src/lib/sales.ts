@@ -129,6 +129,18 @@ export function importSalesCsv(text: string): { sales: Sale[]; skipped: number }
   return { sales: sales.slice(-MAX_SALES), skipped };
 }
 
+// A new export replaces the dates it covers and leaves the rest: an export can be
+// just this year's orders, and loading it wiped every size and brand sold before.
+// Without dates there is no telling what it covers, so it replaces everything.
+export function mergeSales(old: Sale[], fresh: Sale[]): { sales: Sale[]; kept: number } {
+  const dates = fresh.map((s) => s.date).filter(Boolean).sort();
+  const first = dates[0], last = dates[dates.length - 1];
+  const others = first ? old.filter((s) => s.date && (s.date < first || s.date > last)) : [];
+  if (!others.length) return { sales: fresh, kept: 0 };
+  const sales = [...others, ...fresh].sort((a, b) => a.date.localeCompare(b.date)).slice(-MAX_SALES);
+  return { sales, kept: sales.filter((s) => others.includes(s)).length };
+}
+
 export type SaleMatch = Sale & { similarity: number };
 export type MySales = {
   matches: SaleMatch[];      // her sold items most like this one

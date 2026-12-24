@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { analyzeInventory, importInventory, reportCsv, type ItemCalc, type Report } from "@/lib/inventory";
 import { median } from "@/lib/comps";
-import { importSalesCsv, NO_BRAND, type Sale } from "@/lib/sales";
+import { importSalesCsv, mergeSales, NO_BRAND, type Sale } from "@/lib/sales";
 import { readSales, saveSales, type SalesStore } from "@/lib/salesStore";
 import { normSize, recommend, type Rec } from "@/lib/recommend";
 import { clearedMessage, rememberSaved, whatWasCleared } from "@/lib/savedFlag";
@@ -269,8 +269,9 @@ function OrdersImport({ store, onChange }: { store: SalesStore | null; onChange:
   async function onFile(f: File) {
     const r = importSalesCsv(await f.text());
     if ("error" in r) { setMsg({ text: r.error, bad: true }); return; }
-    const kept = onChange({ sales: r.sales, fileName: f.name, importedAt: Date.now() });
-    setMsg({ text: `Loaded ${r.sales.length} orders${r.skipped ? ` (${r.skipped} rows without a price skipped)` : ""}.${kept ? "" : NOT_KEPT}`, bad: !kept, undo: store });
+    const merged = mergeSales(store?.sales ?? [], r.sales);
+    const kept = onChange({ sales: merged.sales, fileName: f.name, importedAt: Date.now() });
+    setMsg({ text: `Loaded ${r.sales.length} orders${r.skipped ? ` (${r.skipped} rows without a price skipped)` : ""}.${merged.kept ? ` Kept ${merged.kept} from other dates.` : ""}${kept ? "" : NOT_KEPT}`, bad: !kept, undo: store });
   }
   return (
     <div className="rounded-2xl border border-line bg-surface p-4 card-shadow">

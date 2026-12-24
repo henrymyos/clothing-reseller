@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { cleanSales, importSalesCsv, mapColumns, matchMySales, parseCsv, parsePrice, type Sale } from "@/lib/sales";
+import { cleanSales, importSalesCsv, mapColumns, matchMySales, parseCsv, parsePrice, type Sale, mergeSales, MAX_SALES } from "@/lib/sales";
 
 // Shaped like a marketplace sales export: buyer details and fee columns that must
 // never be kept, quoted commas, a $ price, and a title line above the header.
@@ -100,5 +100,28 @@ describe("matchMySales", () => {
   it("cleans whatever the client sends", () => {
     expect(cleanSales([{ title: "x", price: 10, buyer: "Jane" }, { title: "", price: 5 }, { title: "y", price: -1 }, "junk"]))
       .toEqual([{ title: "x", price: 10, brand: "", category: "", size: "", date: "" }]);
+  });
+});
+
+describe("loading another export", () => {
+  const sale = (title: string, date: string) => ({ title, date, price: 20, brand: "Nike", category: "", size: "M" });
+  const titles = (r: { sales: { title: string }[] }) => r.sales.map((s) => s.title);
+  const old = [sale("last year", "2026-11-02"), sale("refunded since", "2027-01-05"), sale("no date", "")];
+
+  it("replaces the dates it covers and keeps the rest", () => {
+    const r = mergeSales(old, [sale("new", "2027-02-01"), sale("january", "2027-01-01")]);
+    expect(titles(r)).toEqual(["last year", "january", "new"]);
+    expect(r.kept).toBe(1);
+    expect(titles(mergeSales([sale("newer", "2027-03-01")], [sale("older file", "2026-05-01")]))).toEqual(["older file", "newer"]);
+  });
+  it("loading the same file twice changes nothing, and a file without dates replaces everything", () => {
+    const dated = old.slice(0, 2);
+    expect(mergeSales(dated, dated)).toEqual({ sales: dated, kept: 0 });
+    expect(mergeSales(old, [sale("undated", "")])).toEqual({ sales: [sale("undated", "")], kept: 0 });
+  });
+  it("lets the oldest sales go at the limit", () => {
+    const r = mergeSales(old, Array.from({ length: MAX_SALES }, (_, i) => sale(`n${i}`, "2027-01-10")));
+    expect(r.sales).toHaveLength(MAX_SALES);
+    expect(r.kept).toBe(0);
   });
 });
