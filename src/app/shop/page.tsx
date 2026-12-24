@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { analyzeInventory, importInventory, reportCsv, type ItemCalc, type Report } from "@/lib/inventory";
+import { analyzeInventory, importInventory, matchesSearch, reportCsv, type ItemCalc, type Report } from "@/lib/inventory";
 import { median } from "@/lib/comps";
 import { importSalesCsv, mergeSales, NO_BRAND, type Sale } from "@/lib/sales";
 import { readSales, saveSales, type SalesStore } from "@/lib/salesStore";
@@ -568,8 +568,7 @@ function AllItems({ items }: { items: ItemCalc[] }) {
   const [q, setQ] = useState("");
   const [limit, setLimit] = useState(25);
   const list = useMemo(() => {
-    const t = q.trim().toLowerCase();
-    const xs = items.filter((i) => (filter === "all" || (filter === "sold") === i.sold) && (!t || `${i.sku} ${i.name}`.toLowerCase().includes(t)));
+    const xs = items.filter((i) => (filter === "all" || (filter === "sold") === i.sold) && matchesSearch(i, q));
     const key: Record<Sort, (i: ItemCalc) => number> = {
       recent: (i) => -Date.parse(i.soldDate || i.listed || i.purchased || "1970-01-01"),
       profit: (i) => -(i.profit ?? i.projected ?? -1e9),

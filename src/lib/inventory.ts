@@ -392,6 +392,14 @@ export function sheetRow(v: { sku: string; name: string; cost: string; listPrice
   return ["FALSE", v.sku, v.name, Number.isFinite(c) && v.cost ? c.toFixed(2) : "", "", d, Number.isFinite(p) && v.listPrice ? p.toFixed(2) : ""].join("\t");
 }
 
+// Search box: every word somewhere in the SKU or name, in any order. "nike hoodie" finds
+// "Nike grey hoodie" and "levis" finds "Levi's".
+const plain = (s: string) => s.toLowerCase().replace(/[^\p{L}\p{N}\s]/gu, "");
+export function matchesSearch(item: Pick<InvItem, "sku" | "name">, query: string): boolean {
+  const hay = plain(`${item.sku} ${item.name}`);
+  return plain(query).split(/\s+/).every((w) => hay.includes(w));
+}
+
 // Everything computed, as a CSV to keep or paste back into the sheet.
 export function reportCsv(r: Report): string {
   const q = (v: string | number | null) => {
