@@ -46,17 +46,22 @@ export function parsePrice(v: string): number | null {
   return Number.isFinite(n) && n > 0 ? Math.round(n * 100) / 100 : null;
 }
 
-// "7/18/2026", "2026-07-18", "7/18/26" → "2026-07-18". A date that doesn't exist
+const MONTHS = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
+
+// "7/18/2026", "2026-07-18", "7/18/26", "7-18-2026", "Jul 18, 2026", "Sat, 18 July 2026" → "2026-07-18"
+// (a sheet is exported the way its dates are displayed). A date that doesn't exist
 // ("18/7/2026", "2/30/2026") reads as blank: one NaN would spoil every average.
 export function parseDate(v: string): string {
   const s = (v || "").trim();
   let m = s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
   if (m) return realDate(m[1], m[2], m[3]);
-  m = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{2,4})(?!\d)/);
+  m = s.match(/^(\d{1,2})[/-](\d{1,2})[/-](\d{2,4})(?!\d)/);
   if (m) {
     const y = m[3].length === 2 ? `20${m[3]}` : m[3];
     return realDate(y, m[1], m[2]);
   }
+  m = s.match(/^(?:[a-z]+,? )?(\d{1,2})?[ -]?([a-z]{3})[a-z]*\.?[ -](\d{1,2})?(?:,? |-)?(\d{4})(?!\d)/i);
+  if (m && !m[1] !== !m[3]) return realDate(m[4], String(MONTHS.indexOf(m[2].toLowerCase()) + 1), m[1] ?? m[3]);
   return "";
 }
 function realDate(y: string, m: string, d: string): string {
