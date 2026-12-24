@@ -309,7 +309,9 @@ function ImportCard({ store, onChange }: { store: InventoryStore | null; onChang
     const r = importInventory(text);
     if ("error" in r) { setMsg({ text: r.error, bad: true }); return; }
     onChange({ items: r.items, source, sheetUrl, importedAt: Date.now() });
-    setMsg({ text: `Loaded ${r.items.length} items${r.skipped ? ` (${r.skipped} empty rows skipped)` : ""}.`, undo: store });
+    const n = r.noCost.length;
+    const left = n ? ` ${n} left out because ${n === 1 ? "it has" : "they have"} no cost: ${r.noCost.slice(0, 5).join(", ")}${n > 5 ? "…" : ""}. Put 0 in your sheet if ${n === 1 ? "it was" : "they were"} free.` : "";
+    setMsg({ text: `Loaded ${r.items.length} items${r.skipped ? ` (${r.skipped} empty rows skipped)` : ""}.${left}`, undo: store });
     setOpen(false); setPaste("");
   }
   async function fromLink(url: string) {
