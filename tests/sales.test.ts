@@ -110,13 +110,17 @@ describe("loading another export", () => {
 
   it("replaces the dates it covers and keeps the rest", () => {
     const r = mergeSales(old, [sale("new", "2027-02-01"), sale("january", "2027-01-01")]);
-    expect(titles(r)).toEqual(["last year", "january", "new"]);
-    expect(r.kept).toBe(1);
+    expect(titles(r)).toEqual(["no date", "last year", "january", "new"]);
+    expect(r.kept).toBe(2);
     expect(titles(mergeSales([sale("newer", "2027-03-01")], [sale("older file", "2026-05-01")]))).toEqual(["older file", "newer"]);
   });
+  it("keeps a sale with no date even when no other old sale stays, unless the file lists that item", () => {
+    const undated = sale("no date", "");
+    expect(titles(mergeSales([undated], [sale("new", "2027-02-01")]))).toEqual(["no date", "new"]);
+    expect(mergeSales([undated], [sale("no date", "2027-02-01")])).toEqual({ sales: [sale("no date", "2027-02-01")], kept: 0 });
+  });
   it("loading the same file twice changes nothing, and a file without dates replaces everything", () => {
-    const dated = old.slice(0, 2);
-    expect(mergeSales(dated, dated)).toEqual({ sales: dated, kept: 0 });
+    expect(mergeSales(old, old)).toEqual({ sales: old, kept: 0 });
     expect(mergeSales(old, [sale("undated", "")])).toEqual({ sales: [sale("undated", "")], kept: 0 });
   });
   it("lets the oldest sales go at the limit", () => {
