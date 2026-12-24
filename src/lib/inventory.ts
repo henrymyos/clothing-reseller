@@ -254,7 +254,7 @@ export type Report = {
     estimatedPayouts: number;
   };
   months: { month: string; sold: number; sales: number; profit: number; spent: number }[];
-  years: { year: string; sold: number; sales: number; fees: number; cost: number; profit: number }[]; // by year sold, newest first
+  years: { year: string; sold: number; sales: number; fees: number; cost: number; profit: number }[]; // by year sold, newest first; year "" = sold with no date, last
   groups: GroupStat[];
   hauls: Haul[];
   best: ItemCalc[];
@@ -284,8 +284,9 @@ export function analyzeInventory(raw: InvItem[], today: string, s: Settings = DE
   for (const i of items) if (i.purchased) { const m = mOf(i.purchased.slice(0, 7)); m.spent = r2(m.spent + i.cost); }
   const months = [...monthMap.values()].sort((a, b) => a.month.localeCompare(b.month));
 
-  const years = [...new Set(sold.map((i) => i.soldDate.slice(0, 4)).filter(Boolean))].sort().reverse().map((year) => {
-    const xs = sold.filter((i) => i.soldDate.startsWith(year));
+  // Undated sales keep their own row, so the years always add up to the all-time totals.
+  const years = [...new Set(sold.map((i) => i.soldDate.slice(0, 4)))].sort().reverse().map((year) => {
+    const xs = sold.filter((i) => i.soldDate.slice(0, 4) === year);
     const sales = sum(xs.map((i) => i.soldPrice!)), paid = sum(xs.map((i) => i.payout!)), cost = sum(xs.map((i) => i.cost));
     return { year, sold: xs.length, sales, fees: r2(sales - paid), cost, profit: r2(paid - cost) };
   });
@@ -328,7 +329,7 @@ export function analyzeInventory(raw: InvItem[], today: string, s: Settings = DE
   const noPrice = unsold.filter((i) => i.noSoldPrice);
   if (noPrice.length) issues.push(`${noPrice.length} item${noPrice.length === 1 ? " is" : "s are"} marked sold with no selling price, so ${noPrice.length === 1 ? "it counts" : "they count"} as unsold (${names(noPrice)}).`);
   const noDate = sold.filter((i) => !i.soldDate);
-  if (noDate.length) issues.push(`${noDate.length} sold item${noDate.length === 1 ? " has" : "s have"} no selling date, so ${noDate.length === 1 ? "it's" : "they're"} missing from the monthly totals (${names(noDate)}).`);
+  if (noDate.length) issues.push(`${noDate.length} sold item${noDate.length === 1 ? " has" : "s have"} no selling date, so ${noDate.length === 1 ? "it's" : "they're"} missing from the monthly totals and under "No date" in the yearly ones (${names(noDate)}).`);
   const noList = unsold.filter((i) => !i.noSoldPrice && (!i.listed || i.listPrice == null));
   if (noList.length) issues.push(`${noList.length} unsold item${noList.length === 1 ? " has" : "s have"} no listing date or price yet (${names(noList)}).`);
   const est = sold.filter((i) => i.payoutEstimated).length;

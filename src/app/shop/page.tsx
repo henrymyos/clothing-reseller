@@ -484,9 +484,9 @@ function Years({ r }: { r: Report }) {
   return (
     <Card>
       <Label>By year</Label>
-      <p className="mt-1 text-xs text-muted">An item counts in the year it sold, with what you paid for it whenever you bought it.</p>
+      <p className="mt-1 text-xs text-muted">An item counts in the year it sold, with what you paid for it whenever you bought it.{r.years.some((y) => !y.year) && " Sales with no selling date are under “No date”: add their dates to put them in the right year."}</p>
       <Table head={["Year", "Sold", "Sales", "Depop fees", "Paid for them", "Profit"]}
-        rows={r.years.map((y) => [y.year, y.sold, usd(y.sales), usd(y.fees), usd(y.cost), usd(y.profit)])} />
+        rows={r.years.map((y) => [y.year || "No date", y.sold, usd(y.sales), usd(y.fees), usd(y.cost), usd(y.profit)])} />
     </Card>
   );
 }
