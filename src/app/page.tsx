@@ -105,12 +105,21 @@ export default function Home() {
   function analyze() {
     if (!photos.length) return;
     void follow(startAnalysis(async () => {
-      const res = await fetch("/api/analyze", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ images: photos, description: notes.trim() || undefined, sales: pricingSales }),
-      });
-      const text = await res.text();
+      // Reading the photos can outlast a phone's auto-lock, and a locked phone drops the request.
+      const awake = navigator.wakeLock?.request("screen").catch(() => null);
+      let res: Response, text: string;
+      try {
+        res = await fetch("/api/analyze", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ images: photos, description: notes.trim() || undefined, sales: pricingSales }),
+        });
+        text = await res.text();
+      } catch {
+        throw new Error("The connection dropped before the listing came back. Check your signal and analyze again; your photos are still here.");
+      } finally {
+        void awake?.then((lock) => lock?.release());
+      }
       let data: AnalyzeResponse & { error?: string };
       try {
         data = JSON.parse(text);
