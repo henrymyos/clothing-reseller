@@ -64,12 +64,13 @@ export function mapInventoryColumns(header: string[]): Cols | null {
 
 // noCost: items left out because nothing says what she paid (0 counts as a cost).
 export function importInventory(text: string): { items: InvItem[]; skipped: number; noCost: string[] } | { error: string } {
+  // Sheets puts quotes around a cell with a line break in it, which would cut its row in two.
+  // Never across a tab: a lone " (a ditto mark) would pair with a later one and swallow the rows between.
+  const unquoted = text.replace(/(^|[\t\n])"((?:[^"\t]|"")*)"(?=[\t\r\n]|$)/g, (_, before, cell) => before + cell.replace(/""/g, '"').replace(/\s+/g, " "));
   // Pasted from Google Sheets → tab-separated; a downloaded file → CSV.
-  const firstLine = text.split(/\r?\n/, 1)[0] ?? "";
+  const firstLine = unquoted.split(/\r?\n/, 1)[0] ?? "";
   const rows = firstLine.includes("\t")
-    // Sheets puts quotes around a cell with a line break in it, which would cut its row in two.
-    ? text.replace(/(^|[\t\n])"((?:[^"]|"")*)"(?=[\t\r\n]|$)/g, (_, before, cell) => before + cell.replace(/""/g, '"').replace(/\s+/g, " "))
-      .split(/\r?\n/).map((l) => l.split("\t")).filter((r) => r.some((f) => f.trim()))
+    ? unquoted.split(/\r?\n/).map((l) => l.split("\t")).filter((r) => r.some((f) => f.trim()))
     : parseCsv(text);
   if (rows.length < 2) return { error: "That sheet has no rows." };
   let headerAt = -1, cols: Cols | null = null;
