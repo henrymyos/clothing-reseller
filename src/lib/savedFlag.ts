@@ -1,8 +1,14 @@
 // Client side of /api/remember: record what she has saved on this device, and
 // find out whether something she saved has since been wiped by the browser.
+import { readInventory } from "@/lib/inventoryStore";
+import { readSales } from "@/lib/salesStore";
+
 export type Saved = { inventory: boolean; sales: boolean };
 
-export function rememberSaved(v: Saved) {
+// Reads the storage itself: what's on screen may never have been kept (storage
+// full), and a failed update leaves the older copy in place.
+export function rememberSaved() {
+  const v: Saved = { inventory: !!readInventory(), sales: !!readSales() };
   void fetch("/api/remember", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(v) }).catch(() => {});
 }
 

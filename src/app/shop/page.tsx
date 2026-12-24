@@ -33,18 +33,17 @@ export default function Shop() {
     setStore(inv); setSales(orders); setSettings(readShopSettings()); setIosTab(isIosBrowserTab()); setLoaded(true);
     /* eslint-enable react-hooks/set-state-in-effect */
     // If the browser wiped data she'd loaded, say so; otherwise keep the record in sync.
-    const now = { inventory: !!inv, sales: !!orders };
-    void whatWasCleared(now).then((c) => { const msg = clearedMessage(c); if (msg) setCleared(msg); else rememberSaved(now); });
+    void whatWasCleared({ inventory: !!inv, sales: !!orders }).then((c) => { const msg = clearedMessage(c); if (msg) setCleared(msg); else rememberSaved(); });
   }, []);
 
   function save(v: InventoryStore | null) {
     setStore(v); const kept = saveInventory(v); if (v) requestPersistentStorage();
-    rememberSaved({ inventory: !!v && kept, sales: !!sales }); setCleared(null);
+    rememberSaved(); setCleared(null);
     return kept;
   }
   function saveOrders(v: SalesStore | null) {
     setSales(v); const kept = saveSales(v); if (v) requestPersistentStorage();
-    rememberSaved({ inventory: !!store, sales: !!v && kept }); setCleared(null);
+    rememberSaved(); setCleared(null);
     return kept;
   }
   function updateSettings(v: ShopSettings) { setSettings(v); saveShopSettings(v); }
