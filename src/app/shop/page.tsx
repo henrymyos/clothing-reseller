@@ -38,12 +38,14 @@ export default function Shop() {
   }, []);
 
   function save(v: InventoryStore | null) {
-    setStore(v); saveInventory(v); if (v) requestPersistentStorage();
-    rememberSaved({ inventory: !!v, sales: !!sales }); setCleared(null);
+    setStore(v); const kept = saveInventory(v); if (v) requestPersistentStorage();
+    rememberSaved({ inventory: !!v && kept, sales: !!sales }); setCleared(null);
+    return kept;
   }
   function saveOrders(v: SalesStore | null) {
-    setSales(v); saveSales(v); if (v) requestPersistentStorage();
-    rememberSaved({ inventory: !!store, sales: !!v }); setCleared(null);
+    setSales(v); const kept = saveSales(v); if (v) requestPersistentStorage();
+    rememberSaved({ inventory: !!store, sales: !!v && kept }); setCleared(null);
+    return kept;
   }
   function updateSettings(v: ShopSettings) { setSettings(v); saveShopSettings(v); }
 
@@ -247,6 +249,7 @@ function DepopOrders({ sales }: { sales: Sale[] }) {
 
 // What an import or Remove just did; `undo` is the data it replaced or removed.
 type Msg<T> = { text: string; bad?: boolean; undo?: T | null };
+const NOT_KEPT = " But this browser couldn't save it (storage full or private browsing), so it's only here until you close SnapList.";
 function ImportMsg<T>({ msg, onUndo }: { msg: Msg<T> | null; onUndo: (v: T) => void }) {
   if (!msg) return null;
   const { undo } = msg;
@@ -259,14 +262,14 @@ function ImportMsg<T>({ msg, onUndo }: { msg: Msg<T> | null; onUndo: (v: T) => v
 }
 
 // Her Depop sales export (sizes, brands, full titles). Also prices new listings.
-function OrdersImport({ store, onChange }: { store: SalesStore | null; onChange: (v: SalesStore | null) => void }) {
+function OrdersImport({ store, onChange }: { store: SalesStore | null; onChange: (v: SalesStore | null) => boolean }) {
   const ref = useRef<HTMLInputElement>(null);
   const [msg, setMsg] = useState<Msg<SalesStore> | null>(null);
   async function onFile(f: File) {
     const r = importSalesCsv(await f.text());
     if ("error" in r) { setMsg({ text: r.error, bad: true }); return; }
-    onChange({ sales: r.sales, fileName: f.name, importedAt: Date.now() });
-    setMsg({ text: `Loaded ${r.sales.length} orders${r.skipped ? ` (${r.skipped} rows without a price skipped)` : ""}.`, undo: store });
+    const kept = onChange({ sales: r.sales, fileName: f.name, importedAt: Date.now() });
+    setMsg({ text: `Loaded ${r.sales.length} orders${r.skipped ? ` (${r.skipped} rows without a price skipped)` : ""}.${kept ? "" : NOT_KEPT}`, bad: !kept, undo: store });
   }
   return (
     <div className="rounded-2xl border border-line bg-surface p-4 card-shadow">
@@ -280,7 +283,7 @@ function OrdersImport({ store, onChange }: { store: SalesStore | null; onChange:
           <button type="button" onClick={() => ref.current?.click()} className="min-h-11 rounded-lg border border-line-strong px-3 py-1.5 text-xs font-semibold hover:bg-blush">{store ? "Update" : "Import"}</button>
         </div>
       </div>
-      <ImportMsg msg={msg} onUndo={(v) => { onChange(v); setMsg({ text: "Put back." }); }} />
+      <ImportMsg msg={msg} onUndo={(v) => { const kept = onChange(v); setMsg({ text: `Put back.${kept ? "" : NOT_KEPT}`, bad: !kept }); }} />
       <input ref={ref} type="file" accept=".csv,text/csv" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) void onFile(f); e.target.value = ""; }} />
     </div>
   );
@@ -297,7 +300,7 @@ function downloadCsv(r: Report) {
 
 // ---------- import ----------
 
-function ImportCard({ store, onChange }: { store: InventoryStore | null; onChange: (v: InventoryStore | null) => void }) {
+function ImportCard({ store, onChange }: { store: InventoryStore | null; onChange: (v: InventoryStore | null) => boolean }) {
   const [open, setOpen] = useState(false);
   const [paste, setPaste] = useState("");
   const [link, setLink] = useState("");
@@ -308,10 +311,10 @@ function ImportCard({ store, onChange }: { store: InventoryStore | null; onChang
   function take(text: string, source: string, sheetUrl?: string) {
     const r = importInventory(text);
     if ("error" in r) { setMsg({ text: r.error, bad: true }); return; }
-    onChange({ items: r.items, source, sheetUrl, importedAt: Date.now() });
+    const kept = onChange({ items: r.items, source, sheetUrl, importedAt: Date.now() });
     const n = r.noCost.length;
     const left = n ? ` ${n} left out because ${n === 1 ? "it has" : "they have"} no cost: ${r.noCost.slice(0, 5).join(", ")}${n > 5 ? "…" : ""}. Put 0 in your sheet if ${n === 1 ? "it was" : "they were"} free.` : "";
-    setMsg({ text: `Loaded ${r.items.length} items${r.skipped ? ` (${r.skipped} empty rows skipped)` : ""}.${left}`, undo: store });
+    setMsg({ text: `Loaded ${r.items.length} items${r.skipped ? ` (${r.skipped} empty rows skipped)` : ""}.${left}${kept ? "" : NOT_KEPT}`, bad: !kept, undo: store });
     setOpen(false); setPaste("");
   }
   async function fromLink(url: string) {
@@ -370,7 +373,7 @@ function ImportCard({ store, onChange }: { store: InventoryStore | null; onChang
           </p>
         </div>
       )}
-      <ImportMsg msg={msg} onUndo={(v) => { onChange(v); setMsg({ text: "Put back." }); }} />
+      <ImportMsg msg={msg} onUndo={(v) => { const kept = onChange(v); setMsg({ text: `Put back.${kept ? "" : NOT_KEPT}`, bad: !kept }); }} />
       <input ref={fileRef} type="file" accept=".csv,.tsv,text/csv,text/tab-separated-values" className="hidden"
         onChange={async (e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) take(await f.text(), f.name); }} />
     </div>

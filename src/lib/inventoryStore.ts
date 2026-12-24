@@ -17,8 +17,9 @@ export function readInventory(): InventoryStore | null {
   } catch { return null; }
 }
 
-export function saveInventory(v: InventoryStore | null) {
-  try { if (v) localStorage.setItem(INVENTORY_KEY, JSON.stringify(v)); else localStorage.removeItem(INVENTORY_KEY); } catch { /* storage full or blocked */ }
+// False when the browser wouldn't keep it.
+export function saveInventory(v: InventoryStore | null): boolean {
+  try { if (v) localStorage.setItem(INVENTORY_KEY, JSON.stringify(v)); else localStorage.removeItem(INVENTORY_KEY); return true; } catch { return false; } // storage full or blocked
 }
 
 // The SKU of the last row she copied for her sheet, so the next item gets the one after it.

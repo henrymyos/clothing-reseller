@@ -41,7 +41,10 @@ describe("inventory store", () => {
   it("survives storage that throws", () => {
     vi.stubGlobal("localStorage", { getItem: () => { throw new Error("blocked"); }, setItem: () => { throw new Error("full"); }, removeItem: () => {} });
     expect(readInventory()).toBeNull();
-    expect(() => saveInventory({ items: [], source: "", importedAt: 0 })).not.toThrow();
+    // My shop says so instead of "Loaded" when this is false.
+    expect(saveInventory({ items: [], source: "", importedAt: 0 })).toBe(false);
+    expect(saveSales({ sales: [], fileName: "", importedAt: 0 })).toBe(false);
+    expect(saveInventory(null)).toBe(true);
     expect(readShopSettings()).toEqual({ assumeBoosted: DEFAULT_SETTINGS.assumeBoosted, staleDays: DEFAULT_SETTINGS.staleDays });
   });
 });
