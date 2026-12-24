@@ -49,6 +49,11 @@ describe("importing her sheet", () => {
     expect(r.noCost).toEqual(["0002", "Closet jeans"]);
     expect(r.skipped).toBe(1);
   });
+  it("reads a pasted cell with a line break in it, and leaves inch marks alone", () => {
+    const r = importInventory('SKU\t"Item\nname"\tCost\tDate listed\n0001\t"Nike tee\nsmall ""hole"""\t4.00\tJul 18, 2026\r\n0002\tDickies 32" jeans\t5.00\t7-9-2026\n0003\t"Vintage" tee\t6.00\t');
+    expect("items" in r && r.items.map((i) => [i.name, i.cost, i.listed])).toEqual([['Nike tee small "hole"', 4, "2026-07-18"], ['Dickies 32" jeans', 5, "2026-07-09"], ['"Vintage" tee', 6, ""]]);
+  });
+
   it("explains a sheet it can't use", () => {
     expect(importInventory("Buyer\tAddress\nJane\t1 Main")).toEqual({ error: expect.stringMatching(/name and a cost/) });
   });

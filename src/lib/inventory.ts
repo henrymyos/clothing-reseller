@@ -67,7 +67,9 @@ export function importInventory(text: string): { items: InvItem[]; skipped: numb
   // Pasted from Google Sheets → tab-separated; a downloaded file → CSV.
   const firstLine = text.split(/\r?\n/, 1)[0] ?? "";
   const rows = firstLine.includes("\t")
-    ? text.split(/\r?\n/).map((l) => l.split("\t")).filter((r) => r.some((f) => f.trim()))
+    // Sheets puts quotes around a cell with a line break in it, which would cut its row in two.
+    ? text.replace(/(^|[\t\n])"((?:[^"]|"")*)"(?=[\t\r\n]|$)/g, (_, before, cell) => before + cell.replace(/""/g, '"').replace(/\s+/g, " "))
+      .split(/\r?\n/).map((l) => l.split("\t")).filter((r) => r.some((f) => f.trim()))
     : parseCsv(text);
   if (rows.length < 2) return { error: "That sheet has no rows." };
   let headerAt = -1, cols: Cols | null = null;
