@@ -152,6 +152,7 @@ export default function Shop() {
               <button type="button" onClick={() => downloadCsv(report)} className="mt-3 rounded-lg border border-line-strong px-3 py-2 text-xs font-semibold hover:bg-blush">
                 Download the full breakdown (CSV)
               </button>
+              <p className="mt-1.5 text-xs text-muted">Works as a backup too: load the file under “Your data” to get your items back, or to move them to another phone.</p>
             </Card>
           </div>
         )}

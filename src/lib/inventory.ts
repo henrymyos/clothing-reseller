@@ -32,7 +32,7 @@ const money = (v: string): number | null => {
   return parsePrice(s);
 };
 
-type Cols = Record<"sold" | "sku" | "name" | "cost" | "purchased" | "listed" | "listPrice" | "soldDate" | "soldPrice" | "revenue", number>;
+type Cols = Record<"sold" | "sku" | "name" | "cost" | "purchased" | "listed" | "listPrice" | "soldDate" | "soldPrice" | "revenue" | "estimated", number>;
 
 export function mapInventoryColumns(header: string[]): Cols | null {
   const h = header.map((x) => x.trim().toLowerCase().replace(/\s+/g, " "));
@@ -48,10 +48,11 @@ export function mapInventoryColumns(header: string[]): Cols | null {
   // before the generic ones, so "price" never steals the wrong column.
   const c = {
     soldDate: find(/^(selling|sold|sale) date$/, /^date sold$/, /^sold on$/),
-    purchased: find(/^(purchase|purchased|bought|buy) date$/, /^date (purchased|bought)$/),
-    listed: find(/^(listing|listed|list) date$/, /^date listed$/),
+    purchased: find(/^(purchase|purchased|bought|buy) date$/, /^date (purchased|bought)$/, /^(purchased|bought)( on)?$/),
+    listed: find(/^(listing|listed|list) date$/, /^date listed$/, /^listed( on)?$/),
     listPrice: find(/^(listing|listed|list|asking) price$/),
     soldPrice: find(/^(selling|sold|sale) price$/, /^sold for$/),
+    estimated: find(/^payout estimated$/), // the downloaded report: "yes" = our guess, not what Depop paid
     revenue: find(/^(revenue|payout|net|received|earnings|take home)/),
     cost: find(/^(cost|paid|purchase price|buy price|cost price|cogs)/),
     sold: find(/^sold\??$/, /^status$/),
@@ -105,7 +106,7 @@ export function importInventory(text: string): { items: InvItem[]; skipped: numb
       sold,
       soldDate: sold ? soldDate : "",
       soldPrice: sold ? soldPrice : null,
-      revenue: sold ? money(get(r, c.revenue)) : null,
+      revenue: sold && !/^yes$/i.test(get(r, c.estimated)) ? money(get(r, c.revenue)) : null,
       ...(ticked && !sold ? { noSoldPrice: true } : {}),
     });
   }

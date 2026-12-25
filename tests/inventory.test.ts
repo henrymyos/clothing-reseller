@@ -178,6 +178,15 @@ describe("profit report", () => {
     expect(csv[0]).toMatch(/^SKU,Name,Group,Sold,Cost/);
     expect(csv).toHaveLength(r.items.length + 2);
   });
+  it("loads its own export back with nothing lost", () => {
+    const back = importInventory(reportCsv(r));
+    if ("error" in back) throw new Error(back.error);
+    expect(back.noCost).toEqual([]);
+    const again = analyzeInventory(back.items, "2026-10-04");
+    expect(again.totals).toEqual(r.totals); // an estimated payout stays an estimate
+    expect(again.hauls).toEqual(r.hauls);
+    expect(again.stale).toEqual(r.stale);
+  });
 });
 
 describe("helpers", () => {
