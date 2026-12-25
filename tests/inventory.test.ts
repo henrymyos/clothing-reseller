@@ -202,7 +202,13 @@ describe("helpers", () => {
     expect(itemGroup("Gap blue crewneck")).toBe("Hoodies & crewnecks");
     expect(itemGroup("Gap tan sweater vest")).toBe("Sweaters & fleece");
     expect(itemGroup("Nike red tee")).toBe("Shirts & tees");
-    expect(itemGroup("Pittsburgh Steelers jacket")).toBe("Other");
+    expect(itemGroup("Pittsburgh Steelers jacket")).toBe("Jackets & coats");
+    expect(itemGroup("Levi's jean jacket")).toBe("Jackets & coats");
+    expect(itemGroup("Patagonia puffer vest")).toBe("Jackets & coats");
+    expect(itemGroup("Zara black knit dress")).toBe("Dresses & skirts");
+    expect(itemGroup("Van Heusen dress shirt")).toBe("Shirts & tees");
+    expect(itemGroup("Free People denim skirt")).toBe("Dresses & skirts");
+    expect(itemGroup("Doc Martens boots")).toBe("Shoes");
     expect(itemGroup("Harvest festival hat")).toBe("Other");
     expect(itemGroup("Champion gray fleece joggers")).toBe("Jeans & pants");
     expect(itemGroup("Old Navy knit shorts")).toBe("Shorts");

@@ -4,7 +4,7 @@
 // Every recommendation states the numbers behind it.
 
 import { median } from "@/lib/comps";
-import { DEFAULT_SETTINGS, payoutAt, type Report, type Settings } from "@/lib/inventory";
+import { DEFAULT_SETTINGS, OTHER, payoutAt, type Report, type Settings } from "@/lib/inventory";
 import { NO_BRAND, type Sale } from "@/lib/sales";
 
 export type Rec = {
@@ -25,7 +25,8 @@ export function recommend(r: Report, sales: Sale[] = [], today: string, s: Setti
   const targetProfit = Math.max(3, round(med(sold.map((i) => i.profit!)) ?? 5));
 
   // 1. What to buy more of, and the most to pay for it.
-  const groups = r.groups.filter((g) => g.sold >= 5 && (g.avgProfit ?? 0) > 0);
+  const kinds = r.groups.filter((g) => g.key !== OTHER);
+  const groups = kinds.filter((g) => g.sold >= 5 && (g.avgProfit ?? 0) > 0);
   const score = (g: (typeof groups)[number]) => (g.avgProfit ?? 0) * g.sellThrough / Math.max(1, g.medianDays ?? 1) ** 0.5;
   const ranked = [...groups].sort((a, b) => score(b) - score(a));
   for (const g of ranked.slice(0, 2)) {
@@ -40,7 +41,7 @@ export function recommend(r: Report, sales: Sale[] = [], today: string, s: Setti
   }
 
   // 2. What piles up or ties money up.
-  for (const g of r.groups.filter((x) => x.sold + x.unsold >= 6)) {
+  for (const g of kinds.filter((x) => x.sold + x.unsold >= 6)) {
     if (ranked.slice(0, 2).some((x) => x.key === g.key)) continue;
     if (g.medianDays != null && g.medianDays >= 14) {
       out.push({ kind: "skip", title: `Be picky with ${g.key.toLowerCase()}`, detail: `They take a median ${g.medianDays} days to sell, so the money sits in stock. Only buy standout pieces.` });

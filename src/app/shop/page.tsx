@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { analyzeInventory, importInventory, matchesSearch, reportCsv, type ItemCalc, type Report } from "@/lib/inventory";
+import { analyzeInventory, importInventory, matchesSearch, OTHER, reportCsv, type ItemCalc, type Report } from "@/lib/inventory";
 import { median } from "@/lib/comps";
 import { importSalesCsv, mergeSales, NO_BRAND, type Sale } from "@/lib/sales";
 import { readSales, saveSales, type SalesStore } from "@/lib/salesStore";
@@ -505,8 +505,8 @@ function Months({ r }: { r: Report }) {
 }
 
 function Groups({ r }: { r: Report }) {
-  const best = [...r.groups].filter((g) => g.sold >= 3).sort((a, b) => (b.avgProfit ?? 0) - (a.avgProfit ?? 0))[0];
-  const fastest = [...r.groups].filter((g) => g.sold >= 3 && g.medianDays != null).sort((a, b) => a.medianDays! - b.medianDays!)[0];
+  const best = r.groups.filter((g) => g.key !== OTHER && g.sold >= 3).sort((a, b) => (b.avgProfit ?? 0) - (a.avgProfit ?? 0))[0];
+  const fastest = r.groups.filter((g) => g.key !== OTHER && g.sold >= 3 && g.medianDays != null).sort((a, b) => a.medianDays! - b.medianDays!)[0];
   return (
     <Card>
       <Label>What sells</Label>

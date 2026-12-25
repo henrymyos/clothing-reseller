@@ -146,6 +146,8 @@ const med = (xs: number[]) => (xs.length ? median([...xs].sort((a, b) => a - b))
 
 // Her shop in plain groups. Thermals/henleys are split out because they're most of it.
 // Short words match whole, or "Steelers" is a tee and "harvest" is a vest.
+// OTHER is only what's left over (hats, bags): no advice or price can come from that mix.
+export const OTHER = "Other";
 export function itemGroup(name: string): string {
   const t = name.toLowerCase();
   if (/thermal|henley|waffle/.test(t)) return "Thermals & henleys";
@@ -153,12 +155,15 @@ export function itemGroup(name: string): string {
   const fam = garmentFamily(t);
   if (fam === "shorts") return "Shorts";
   if (fam === "jeans" || fam === "trousers") return "Jeans & pants";
+  if (fam === "dress" || fam === "skirt") return "Dresses & skirts";
+  if (fam === "shoes") return "Shoes";
+  if (fam === "jacket" && !/fleece/.test(t)) return "Jackets & coats";
   if (/hoodie|sweatshirt|crewneck(?!.*\b(t-?shirts?|tees?)\b)/.test(t)) return "Hoodies & crewnecks";
   if (/quarter zip|sweater|cardigan|knit|fleece|\bvests?\b/.test(t)) return "Sweaters & fleece";
   if (/shorts/.test(t)) return "Shorts";
   if (/jean|pants|trousers|joggers|cargos?$/.test(t)) return "Jeans & pants";
   if (/polo|shirt|\btees?\b|\btank|\btops?\b|long sleeve|jersey/.test(t)) return "Shirts & tees";
-  return "Other";
+  return OTHER;
 }
 
 export type ItemCalc = InvItem & {
@@ -307,7 +312,7 @@ export function analyzeInventory(raw: InvItem[], today: string, s: Settings = DE
     .filter((i) => (i.ageDays ?? 0) >= s.staleDays && i.listPrice != null && !i.noSoldPrice)
     .sort((a, b) => (b.ageDays ?? 0) - (a.ageDays ?? 0))
     .map((item) => {
-      const prices = [...(groupSold.get(item.group) ?? [])].sort((a, b) => a - b);
+      const prices = [...(item.group === OTHER ? [] : groupSold.get(item.group) ?? [])].sort((a, b) => a - b);
       const typical = prices.length >= 3 ? Math.round(quantile(prices, 0.5)) : null;
       const floor = Math.ceil(item.breakEven! + 1);
       let price = Math.round(item.listPrice! * 0.85);
