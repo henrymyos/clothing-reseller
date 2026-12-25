@@ -43,6 +43,8 @@ describe("buildDescription", () => {
 
   it("keeps non-numeric measurements as typed", () => {
     expect(formatInches("22")).toBe('22"');
+    // Tape-measure fractions, one of them the way a phone keyboard types it.
+    expect(["22 1/2", "22½", "3/4"].map(formatInches)).toEqual(['22 1/2"', '22½"', '3/4"']);
     expect(formatInches("56 cm")).toBe("56 cm");
   });
 });

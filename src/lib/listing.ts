@@ -52,7 +52,10 @@ function put(key: string, v: unknown) {
   try { sessionStorage.setItem(key, JSON.stringify(v)); }
   catch { try { sessionStorage.removeItem(key); } catch { /* storage blocked */ } } // full: no copy beats a stale one
 }
-export const saveListing = (v: Listing) => put(LISTING_KEY, v);
+export function saveListing(v: Listing) {
+  put(LISTING_KEY, v);
+  if (v.result && v.draft) remember({ notes: v.notes, result: v.result, draft: v.draft, at: Date.now() });
+}
 export const savePhotos = (photos: string[]) => put(PHOTOS_KEY, photos);
 
 function get(key: string) {
@@ -66,6 +69,23 @@ export function readListing(): Listing & { photos: string[] } {
     result: whole ? v.result : null, draft: whole ? v.draft : null,
     photos: Array.isArray(photos) ? photos.filter((p) => typeof p === "string") : [],
   };
+}
+
+// Her last listings, so one she has moved on from can be fixed without paying for a new
+// analysis. In localStorage: they outlive the tab. No photos: a few would fill it.
+const RECENT_KEY = "snaplist.recent.v1"; // same version rule as above
+export const MAX_RECENT = 10;
+export type RecentListing = { notes: string; result: AnalyzeResponse; draft: Draft; at: number };
+
+export function readRecent(): RecentListing[] {
+  try {
+    const v = JSON.parse(localStorage.getItem(RECENT_KEY) || "null");
+    return Array.isArray(v) ? v.filter((x) => x?.result && Array.isArray(x.draft?.photoMarks)) : [];
+  } catch { return []; }
+}
+function remember(v: RecentListing) {
+  const others = readRecent().filter((x) => !x.draft.photoMarks.some((m) => v.draft.photoMarks.includes(m)));
+  try { localStorage.setItem(RECENT_KEY, JSON.stringify([v, ...others].slice(0, MAX_RECENT))); } catch { /* storage full or blocked */ }
 }
 
 // The analysis in flight. Kept here, not in the page: opening My shop unmounts the page, and
