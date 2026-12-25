@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { amount, HASHTAG_BANK, buildDescription, cleanHashtag, enrichHeadline, insertKeywords, overflowKeywords, pickHashtags, rankKeywords, profit, shippedWeightOz, formatWeight, formatInches, type ListingDraft } from "@/lib/depop";
+import { amount, HASHTAG_BANK, buildDescription, cleanHashtag, enrichHeadline, insertKeywords, overflowKeywords, pickHashtags, rankKeywords, profit, shippedWeightOz, formatWeight, formatInches, ounces, type ListingDraft } from "@/lib/depop";
 
 const draft = (over: Partial<ListingDraft> = {}): ListingDraft => ({
   headline: "Carhartt brown vintage 90s workwear Detroit jacket with blanket lining",
@@ -85,6 +85,11 @@ describe("shipping weight", () => {
     expect(shippedWeightOz(20)).toBe(23);
     expect(formatWeight(12)).toBe("12 oz");
     expect(formatWeight(23)).toBe("1 lb 7 oz");
+  });
+  it("reads pounds in the weight box, not just the first number", () => {
+    expect(["1 lb 4 oz", "1lb4oz", "2 lbs", "1.5 lb", "1 lb. and .5 oz", "1 Pound, 4"].map(ounces)).toEqual([20, 20, 32, 24, 16.5, 20]);
+    expect(["20", "12 oz", ".5", "", "heavy"].map(ounces)).toEqual([20, 12, 0.5, 0, 0]);
+    for (const oz of [12, 16, 23, 47]) expect(ounces(formatWeight(oz))).toBe(oz);
   });
 });
 
