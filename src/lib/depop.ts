@@ -166,7 +166,7 @@ export function cleanHashtag(t: string): string {
 export function formatInches(v: string): string {
   const s = v.trim();
   if (!s) return "";
-  return /^\d+(\.\d+)?$/.test(s) ? `${s}"` : s;
+  return /^(\d+(\.\d+)?|(\d+[ -])?\d\/\d|\d+ ?[¼½¾])$/.test(s) ? `${s}"` : s;
 }
 
 export type ListingDraft = {

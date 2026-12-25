@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { draftFrom, readListing, runningAnalysis, saveListing, savePhotos, startAnalysis, type Analyzed } from "@/lib/listing";
+import { MAX_RECENT, draftFrom, readListing, readRecent, runningAnalysis, saveListing, savePhotos, startAnalysis, type Analyzed } from "@/lib/listing";
 import type { AnalyzeResponse } from "@/lib/schema";
 
 const result = {
@@ -73,5 +73,42 @@ describe("the listing kept in this tab", () => {
     vi.stubGlobal("sessionStorage", undefined);
     expect(readListing()).toEqual(empty);
     expect(() => savePhotos([front])).not.toThrow();
+  });
+});
+
+describe("recent listings", () => {
+  let store: Map<string, string>;
+  beforeEach(() => {
+    store = new Map();
+    const fake = { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => void store.set(k, v) };
+    vi.stubGlobal("sessionStorage", fake);
+    vi.stubGlobal("localStorage", fake);
+  });
+  afterEach(() => vi.unstubAllGlobals());
+  const item = (photo: string, sku: string) => draftFrom(result, [photo], null, () => sku);
+
+  it("keeps the newest first with her last edits, one entry per item", () => {
+    saveListing({ notes: "", result, draft: item(front, "41") });
+    saveListing({ notes: "", result, draft: item(other, "42") });
+    saveListing({ notes: "stain", result, draft: { ...item(front, "41"), price: "30" } });
+    expect(readRecent().map((r) => [r.draft.sku, r.draft.price, r.notes])).toEqual([["41", "30", "stain"], ["42", "24", ""]]);
+    saveListing({ notes: "", result: null, draft: null }); // "New item" empties the form, not the list
+    expect(readRecent()).toHaveLength(2);
+  });
+  it("stops at the limit and never holds a photo", () => {
+    const photo = (i: number) => `data:image/jpeg;base64,${"x".repeat(500)}${i}`;
+    for (let i = 0; i < MAX_RECENT + 3; i++) saveListing({ notes: "", result, draft: item(photo(i), String(i)) });
+    expect(readRecent()).toHaveLength(MAX_RECENT);
+    expect(readRecent()[0].draft.sku).toBe(String(MAX_RECENT + 2));
+    expect(store.get("snaplist.recent.v1")).not.toContain("data:image");
+  });
+  it("reads a corrupt or blocked store as none, and a full one doesn't stop the listing", () => {
+    store.set("snaplist.recent.v1", '[null, {"result":{}}, 3]');
+    expect(readRecent()).toEqual([]);
+    vi.stubGlobal("localStorage", { getItem: () => null, setItem: () => { throw new Error("full"); } });
+    saveListing({ notes: "", result, draft: item(front, "41") });
+    expect(readListing().draft?.sku).toBe("41");
+    vi.stubGlobal("localStorage", undefined);
+    expect(readRecent()).toEqual([]);
   });
 });

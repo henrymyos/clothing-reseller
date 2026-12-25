@@ -13,7 +13,7 @@ import {
 import { Card, Label, input } from "@/components/ui";
 import { inventoryToSales, nextSku, sheetRow, type InvItem } from "@/lib/inventory";
 import { readCopiedSku, readFees, readInventory, saveCopiedSku, saveFees } from "@/lib/inventoryStore";
-import { draftFrom, readListing, runningAnalysis, saveListing, savePhotos, startAnalysis, type Analyzed, type Draft } from "@/lib/listing";
+import { MAX_RECENT, draftFrom, readListing, readRecent, runningAnalysis, saveListing, savePhotos, startAnalysis, type Analyzed, type Draft, type RecentListing } from "@/lib/listing";
 import { readSales, type SalesStore } from "@/lib/salesStore";
 import { clearedMessage, whatWasCleared } from "@/lib/savedFlag";
 import { StyledPhotos } from "@/components/StyledPhotos";
@@ -41,6 +41,7 @@ export default function Home() {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [restored, setRestored] = useState(false); // nothing is saved before the saved listing was read
 
+  const [recent, setRecent] = useState<RecentListing[]>([]);
   const [cleared, setCleared] = useState<string | null>(null);
 
   // Shows an analysis on this page, whether it was started here or before she opened My shop.
@@ -66,6 +67,7 @@ export default function Home() {
     /* eslint-disable react-hooks/set-state-in-effect */
     setSales(orders); setInventory(inv?.items ?? []);
     setPhotos(saved.photos); setNotes(saved.notes); setResult(saved.result); setDraft(saved.draft);
+    setRecent(readRecent());
     if (saved.result) setStatus("done");
     const run = runningAnalysis();
     if (run) void follow(run); // she left for My shop and came back before it finished
@@ -137,8 +139,12 @@ export default function Home() {
     if (!last) return;
     setPhotos(last.photos); setNotes(last.notes); setResult(last.done.result); setDraft(last.done.draft); setStatus("done"); setError(null);
   }
+  function reopen(r: RecentListing) {
+    setNotes(r.notes); setResult(r.result); setDraft(r.draft); setRunId((n) => n + 1); setStatus("done"); setError(null);
+  }
   function startOver() {
     if (result && draft) setLast({ photos, notes, done: { result, draft } });
+    setRecent(readRecent());
     setPhotos([]); setNotes(""); setResult(null); setDraft(null); setStatus("idle"); setError(null);
   }
 
@@ -234,6 +240,28 @@ export default function Home() {
         </Card>
 
         {error && <div role="alert" className="mt-4 rounded-xl border border-cherry/30 bg-blush p-4 text-sm text-cherry-dark">{error}</div>}
+
+        {/* Only on the empty form: opening one there replaces nothing. */}
+        {!result && !photos.length && !preparing && status !== "loading" && recent.length > 0 && (
+          <div className="mt-4">
+            <Card>
+              <Label>Recent listings</Label>
+              <p className="mt-1 text-xs text-muted">Open one to copy it again or fix it, without a new analysis. Your last {MAX_RECENT} stay on this device, without their photos.</p>
+              <ul className="mt-2 divide-y divide-line">
+                {recent.map((r) => (
+                  <li key={r.at}>
+                    <button type="button" onClick={() => reopen(r)} className="min-h-11 w-full py-2 text-left text-sm hover:text-cherry">
+                      <span className="line-clamp-2 font-medium">{r.draft.headline || r.draft.sheetName}</span>
+                      <span className="block text-xs text-muted">
+                        {[r.draft.sku && `SKU ${r.draft.sku}`, r.draft.price && `$${r.draft.price}`, new Date(r.at).toLocaleDateString("en-US", { month: "short", day: "numeric" })].filter(Boolean).join(" · ")}
+                      </span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </Card>
+          </div>
+        )}
 
         {/* Hidden, not unmounted, during a re-analysis: if it fails, her edits are still there. */}
         {result && draft && <div hidden={status === "loading"}><Results key={runId} result={result} draft={draft} setDraft={setDraft} /></div>}
