@@ -147,8 +147,14 @@ export const MAX_COLORS = 2;
 export const DEFAULT_FEES = { processingPct: 3.3, processingFixed: 0.45, boostPct: 12, buyerShipping: 3.99, salesTaxPct: 7 };
 export type Fees = typeof DEFAULT_FEES;
 
-/** A number box as she typed it: "$5", "1,200" and "12 oz" count, anything else is 0. */
+/** A number box as she typed it: the number it starts with ("$5", "1,200", "12 oz"), or 0. */
 export const amount = (typed: string) => parseFloat(typed.replace(/[$,\s]/g, "")) || 0;
+
+/** The weight box in ounces: "20", "20 oz", "2 lb" or "1 lb 4 oz", the way the packed weight is shown. */
+export function ounces(typed: string): number {
+  const lb = /^\s*([\d.]+)\s*(?:lbs?|pounds?)(?![a-z])\.?/i.exec(typed);
+  return lb ? amount(lb[1]) * 16 + amount(typed.slice(lb[0].length).replace(/^[^\d.]+/, "")) : amount(typed);
+}
 
 // Typical packaging adds a few ounces (poly mailer, tissue, label).
 export const PACKAGING_OZ = 3;

@@ -7,7 +7,7 @@ import type { MySales } from "@/lib/sales";
 import {
   AGES, COLORS, CONDITIONS, DEFAULT_FEES, DEPARTMENTS, HASHTAG_BANK, MAX_COLORS, MAX_DESCRIPTION, MAX_HASHTAGS,
   MAX_STYLES, MEASUREMENT_FIELDS, MEASUREMENT_KINDS, SOURCES, STYLES,
-  amount, buildDescription, formatWeight, profit, shippedWeightOz,
+  amount, buildDescription, formatWeight, ounces, profit, shippedWeightOz,
   type MeasurementKind,
 } from "@/lib/depop";
 import { Card, Label, input } from "@/components/ui";
@@ -260,7 +260,7 @@ function Results({ result, draft, setDraft }: { result: AnalyzeResponse; draft: 
   const clearManual = () => { setManualText(""); setDraft({ ...draft, manual: [], price: String(result.suggestedPrice) }); };
   const price = Number(draft.price) || 0;
   const money = profit({ price, cost: amount(cost), boosted, sellerPaysShipping, shippingCost: amount(shippingCost), fees });
-  const shipOz = shippedWeightOz(amount(draft.weightOz));
+  const shipOz = shippedWeightOz(ounces(draft.weightOz));
   const fields = MEASUREMENT_FIELDS[draft.measurementKind];
   const sizeMissing = !draft.size.trim() || /not visible/i.test(draft.size);
   // The styled-photo prompts follow her edits (brand, colours, department…).
