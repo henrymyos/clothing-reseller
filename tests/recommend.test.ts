@@ -33,6 +33,15 @@ describe("recommendations", () => {
   it("warns about slow sellers", () => {
     expect(of("skip").map((x) => x.title)).toContain("Be picky with jeans & pants");
   });
+  it("gives no advice or price from the leftover mix of hats, bags and the rest", () => {
+    const hats = [
+      ...Array.from({ length: 8 }, () => item({ name: "Trucker hat", sold: true, soldDate: "2026-09-25", soldPrice: 30, revenue: 27 })),
+      item({ name: "Leather bag", listed: "2026-08-01", listPrice: 80 }),
+    ];
+    const r = analyzeInventory(hats, "2026-10-04");
+    expect(recommend(r, [], "2026-10-04").map((x) => x.title).join()).not.toMatch(/other/i);
+    expect(r.stale[0].price).toBe(68); // 15% off, not what her hats sell for
+  });
   it("reads sizes and brands from her Depop orders", () => {
     expect(of("size")[0].title).toBe("Look for L and M");
     expect(of("brand")[0].detail).toMatch(/Eddie Bauer \(8 sold, ~\$16\)/);
