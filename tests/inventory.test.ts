@@ -187,6 +187,17 @@ describe("profit report", () => {
     expect(again.hauls).toEqual(r.hauls);
     expect(again.stale).toEqual(r.stale);
   });
+  it("loads an item ticked sold with no price back as sold, not as stock to mark down", () => {
+    const got = importInventory("Sold?,Name,Cost,Listing date,Listing price,Selling price\nTRUE,Black tee,2,7/20/2026,20,\nFALSE,Red tee,2,7/20/2026,20,\n");
+    if ("error" in got) throw new Error(got.error);
+    const before = analyzeInventory(got.items, "2026-10-04");
+    const back = importInventory(reportCsv(before));
+    if ("error" in back) throw new Error(back.error);
+    expect(back.items).toEqual(got.items);
+    const after = analyzeInventory(back.items, "2026-10-04");
+    expect(after.issues.join(" ")).toMatch(/marked sold with no selling price.*Black tee/);
+    expect(after.stale.map((x) => x.item.name)).toEqual(["Red tee"]);
+  });
 });
 
 describe("helpers", () => {

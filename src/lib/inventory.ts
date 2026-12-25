@@ -414,7 +414,8 @@ export function reportCsv(r: Report): string {
   };
   const head = ["SKU", "Name", "Group", "Sold", "Cost", "Purchased", "Listed", "List price", "Sold date", "Sold price", "Payout", "Payout estimated", "Profit", "ROI %", "Days to sell", "Offer discount", "Boosted", "Days listed (unsold)", "Profit at list price", "Break-even price"];
   const rows = r.items.map((i) => [
-    i.sku, i.name, i.group, i.sold ? "yes" : "no", i.cost.toFixed(2), i.purchased, i.listed, i.listPrice, i.soldDate, i.soldPrice, i.payout,
+    // Ticked sold without a price still says "yes", or the backup loads back as stock to mark down.
+    i.sku, i.name, i.group, i.sold || i.noSoldPrice ? "yes" : "no", i.cost.toFixed(2), i.purchased, i.listed, i.listPrice, i.soldDate, i.soldPrice, i.payout,
     i.sold ? (i.payoutEstimated ? "yes" : "no") : "", i.profit, i.roi != null ? Math.round(i.roi * 100) : null, i.daysToSell, i.offerOff,
     i.boosted == null ? "" : i.boosted ? "yes" : "no", i.ageDays, i.projected, i.breakEven,
   ]);
