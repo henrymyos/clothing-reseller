@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { HASHTAG_BANK, buildDescription, cleanHashtag, enrichHeadline, insertKeywords, overflowKeywords, pickHashtags, rankKeywords, profit, shippedWeightOz, formatWeight, formatInches, type ListingDraft } from "@/lib/depop";
+import { amount, HASHTAG_BANK, buildDescription, cleanHashtag, enrichHeadline, insertKeywords, overflowKeywords, pickHashtags, rankKeywords, profit, shippedWeightOz, formatWeight, formatInches, type ListingDraft } from "@/lib/depop";
 
 const draft = (over: Partial<ListingDraft> = {}): ListingDraft => ({
   headline: "Carhartt brown vintage 90s workwear Detroit jacket with blanket lining",
@@ -210,5 +210,11 @@ describe("SEO keywords (every fitting bank word lands in the description)", () =
     const keywords = rankKeywords(["thermal", "indie"]);
     const h = "Old Navy gray indie waffle knit thermal";
     expect(insertKeywords(h, overflowKeywords(keywords, pickHashtags(keywords), h), "Old Navy")).toBe(h);
+  });
+});
+
+describe("amount", () => {
+  it("reads a price or weight the way she types it", () => {
+    expect(["$5", "1,200", ".5", " 12 oz", "5.25", "", "free"].map(amount)).toEqual([5, 1200, 0.5, 12, 5.25, 0, 0]);
   });
 });

@@ -43,7 +43,8 @@ npm test                     # unit tests (vitest)
    up by `enrichHeadline`, then every other fitting word-bank word past the 5 hashtags inserted after its style words by `insertKeywords`), `size …`, any flaws "(pictured)", optional measurements and 5 hashtags
    chosen from her word bank (`HASHTAG_BANK`; `pickHashtags` guarantees 5, no SKU in the text) — rebuilt live and copied in one tap. Brand, condition and material go in
    Depop's own fields, not the description. Shipping weight and fee/profit math use editable Depop US defaults
-   (processing 3.3% + $0.45 on item + shipping + tax, 12% boost fee — checked against real payouts).
+   (processing 3.3% + $0.45 on item + shipping + tax, 12% boost fee — checked against real payouts); rates she changes stay on the device
+   (`readFees`) and My shop's estimates use them too.
    "Copy row" puts the new item on the clipboard in her inventory sheet's column order.
 
 ## My shop (`/shop`)

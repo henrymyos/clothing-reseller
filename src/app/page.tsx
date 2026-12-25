@@ -7,12 +7,12 @@ import type { MySales } from "@/lib/sales";
 import {
   AGES, COLORS, CONDITIONS, DEFAULT_FEES, DEPARTMENTS, HASHTAG_BANK, MAX_COLORS, MAX_DESCRIPTION, MAX_HASHTAGS,
   MAX_STYLES, MEASUREMENT_FIELDS, MEASUREMENT_KINDS, SOURCES, STYLES,
-  buildDescription, formatWeight, profit, shippedWeightOz,
+  amount, buildDescription, formatWeight, profit, shippedWeightOz,
   type MeasurementKind,
 } from "@/lib/depop";
 import { Card, Label, input } from "@/components/ui";
 import { inventoryToSales, nextSku, sheetRow, type InvItem } from "@/lib/inventory";
-import { readCopiedSku, readInventory, saveCopiedSku } from "@/lib/inventoryStore";
+import { readCopiedSku, readFees, readInventory, saveCopiedSku, saveFees } from "@/lib/inventoryStore";
 import { draftFrom, readListing, runningAnalysis, saveListing, savePhotos, startAnalysis, type Analyzed, type Draft } from "@/lib/listing";
 import { readSales, type SalesStore } from "@/lib/salesStore";
 import { clearedMessage, whatWasCleared } from "@/lib/savedFlag";
@@ -250,7 +250,8 @@ export default function Home() {
 function Results({ result, draft, setDraft }: { result: AnalyzeResponse; draft: Draft; setDraft: (d: Draft) => void }) {
   const set = <K extends keyof Draft>(k: K, v: Draft[K]) => setDraft({ ...draft, [k]: v });
   const description = useMemo(() => buildDescription(draft), [draft]);
-  const [fees, setFees] = useState(DEFAULT_FEES);
+  const [fees, setFees] = useState(readFees);
+  const setFee = (k: keyof typeof fees, v: number | null) => { const next = { ...fees, [k]: v ?? DEFAULT_FEES[k] }; setFees(next); saveFees(next); };
   const { cost, boosted, sellerPaysShipping, shippingCost, sheetName, manual } = draft;
   const [manualText, setManualText] = useState(manual.join(", "));
   const parsedManual = parseManualComps(manualText);
@@ -258,8 +259,8 @@ function Results({ result, draft, setDraft }: { result: AnalyzeResponse; draft: 
   const applyManual = () => setDraft({ ...draft, manual: parsedManual.prices, price: String(repriceWithManual(result, parsedManual.prices).suggested) });
   const clearManual = () => { setManualText(""); setDraft({ ...draft, manual: [], price: String(result.suggestedPrice) }); };
   const price = Number(draft.price) || 0;
-  const money = profit({ price, cost: Number(cost) || 0, boosted, sellerPaysShipping, shippingCost: Number(shippingCost) || 0, fees });
-  const shipOz = shippedWeightOz(Number(draft.weightOz) || 0);
+  const money = profit({ price, cost: amount(cost), boosted, sellerPaysShipping, shippingCost: amount(shippingCost), fees });
+  const shipOz = shippedWeightOz(amount(draft.weightOz));
   const fields = MEASUREMENT_FIELDS[draft.measurementKind];
   const sizeMissing = !draft.size.trim() || /not visible/i.test(draft.size);
   // The styled-photo prompts follow her edits (brand, colours, department…).
@@ -464,15 +465,15 @@ function Results({ result, draft, setDraft }: { result: AnalyzeResponse; draft: 
           <Row k="Profit after what you paid" v={money.net} bold color={money.net >= 0 ? "text-sage" : "text-cherry"} />
         </dl>
         <details className="mt-2 text-xs text-muted">
-          <summary className="cursor-pointer">Fee rates (Depop US defaults — edit if they&apos;ve changed)</summary>
+          <summary className="cursor-pointer">Fee rates (edit if Depop&apos;s have changed)</summary>
           <div className="mt-2 grid grid-cols-3 gap-2">
-            <FeeInput label="Processing %" value={fees.processingPct} onChange={(v) => setFees({ ...fees, processingPct: v })} />
-            <FeeInput label="Processing $" value={fees.processingFixed} onChange={(v) => setFees({ ...fees, processingFixed: v })} />
-            <FeeInput label="Boost %" value={fees.boostPct} onChange={(v) => setFees({ ...fees, boostPct: v })} />
-            <FeeInput label="Buyer shipping $" value={fees.buyerShipping} onChange={(v) => setFees({ ...fees, buyerShipping: v })} />
-            <FeeInput label="Sales tax %" value={fees.salesTaxPct} onChange={(v) => setFees({ ...fees, salesTaxPct: v })} />
+            <FeeInput label="Processing %" value={fees.processingPct} onChange={(v) => setFee("processingPct", v)} />
+            <FeeInput label="Processing $" value={fees.processingFixed} onChange={(v) => setFee("processingFixed", v)} />
+            <FeeInput label="Boost %" value={fees.boostPct} onChange={(v) => setFee("boostPct", v)} />
+            <FeeInput label="Buyer shipping $" value={fees.buyerShipping} onChange={(v) => setFee("buyerShipping", v)} />
+            <FeeInput label="Sales tax %" value={fees.salesTaxPct} onChange={(v) => setFee("salesTaxPct", v)} />
           </div>
-          <p className="mt-1">Processing is charged on everything the buyer pays — item, shipping and tax.</p>
+          <p className="mt-1">Processing is charged on everything the buyer pays — item, shipping and tax. Your rates are kept on this device and used on My shop too; empty a box to go back to Depop&apos;s US default.</p>
         </details>
         <div className="mt-4 rounded-xl border border-line p-3 text-sm">
           <p className="font-medium">Add to your inventory sheet</p>
@@ -634,12 +635,12 @@ function Row({ k, v, bold, color }: { k: string; v: number; bold?: boolean; colo
     </div>
   );
 }
-function FeeInput({ label, value, onChange }: { label: string; value: number; onChange: (v: number) => void }) {
+function FeeInput({ label, value, onChange }: { label: string; value: number; onChange: (v: number | null) => void }) {
   return (
     <label>
       {label}
       {/* Uncontrolled: a number written back on each key would eat the "." in "3.5". */}
-      <input inputMode="decimal" defaultValue={value} onChange={(e) => { const n = Number(e.target.value); if (n >= 0) onChange(n); }}
+      <input inputMode="decimal" defaultValue={value} onChange={(e) => { const n = Number(e.target.value); if (n >= 0) onChange(e.target.value.trim() ? n : null); }}
         onBlur={(e) => { e.target.value = String(value); }} className={`${input} mt-1`} />
     </label>
   );

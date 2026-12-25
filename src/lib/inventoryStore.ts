@@ -1,4 +1,5 @@
 // Her imported inventory lives only in this browser, like her sales history.
+import { DEFAULT_FEES, type Fees } from "@/lib/depop";
 import { cleanInventory, DEFAULT_SETTINGS, type InvItem } from "@/lib/inventory";
 
 export const INVENTORY_KEY = "snaplist.inventory.v1";
@@ -42,6 +43,22 @@ export function readShopSettings(): ShopSettings {
 
 export function saveShopSettings(v: ShopSettings) {
   try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(v)); } catch { /* ignore */ }
+}
+
+// Fee rates she corrected. Only what differs from the defaults is kept, so a later
+// change to the rest still reaches her.
+const FEES_KEY = "snaplist.fees.v1";
+export function readFees(): Fees {
+  const fees = { ...DEFAULT_FEES };
+  try {
+    const v = JSON.parse(localStorage.getItem(FEES_KEY) || "null");
+    for (const k of Object.keys(fees) as (keyof Fees)[]) if (typeof v?.[k] === "number" && v[k] >= 0) fees[k] = v[k];
+  } catch { /* storage blocked: the defaults */ }
+  return fees;
+}
+export function saveFees(fees: Fees) {
+  const mine = Object.entries(fees).filter(([k, v]) => v !== DEFAULT_FEES[k as keyof Fees]);
+  try { localStorage.setItem(FEES_KEY, JSON.stringify(Object.fromEntries(mine))); } catch { /* storage full or blocked */ }
 }
 
 // Ask the browser to keep this site's storage instead of clearing it under

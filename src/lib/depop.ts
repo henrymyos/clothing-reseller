@@ -147,6 +147,9 @@ export const MAX_COLORS = 2;
 export const DEFAULT_FEES = { processingPct: 3.3, processingFixed: 0.45, boostPct: 12, buyerShipping: 3.99, salesTaxPct: 7 };
 export type Fees = typeof DEFAULT_FEES;
 
+/** A number box as she typed it: "$5", "1,200" and "12 oz" count, anything else is 0. */
+export const amount = (typed: string) => parseFloat(typed.replace(/[$,\s]/g, "")) || 0;
+
 // Typical packaging adds a few ounces (poly mailer, tissue, label).
 export const PACKAGING_OZ = 3;
 

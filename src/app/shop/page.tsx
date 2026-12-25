@@ -8,7 +8,7 @@ import { readSales, saveSales, type SalesStore } from "@/lib/salesStore";
 import { normSize, recommend, type Rec } from "@/lib/recommend";
 import { clearedMessage, rememberSaved, whatWasCleared } from "@/lib/savedFlag";
 import { DEFAULT_FEES } from "@/lib/depop";
-import { isIosBrowserTab, readInventory, readShopSettings, requestPersistentStorage, saveInventory, saveShopSettings, type InventoryStore, type ShopSettings } from "@/lib/inventoryStore";
+import { isIosBrowserTab, readFees, readInventory, readShopSettings, requestPersistentStorage, saveInventory, saveShopSettings, type InventoryStore, type ShopSettings } from "@/lib/inventoryStore";
 import { Card, Label, input } from "@/components/ui";
 
 const usd = (n: number | null | undefined, digits = 2) =>
@@ -23,6 +23,7 @@ const todayIso = () => { const d = new Date(); return `${d.getFullYear()}-${Stri
 export default function Shop() {
   const [store, setStore] = useState<InventoryStore | null>(null);
   const [settings, setSettings] = useState<ShopSettings>({ assumeBoosted: true, staleDays: 30 });
+  const [fees, setFees] = useState(DEFAULT_FEES); // the rates on List an item
   const [sales, setSales] = useState<SalesStore | null>(null);
   const [loaded, setLoaded] = useState(false);
   const [iosTab, setIosTab] = useState(false);
@@ -31,7 +32,7 @@ export default function Shop() {
   useEffect(() => {
     const inv = readInventory(), orders = readSales();
     /* eslint-disable react-hooks/set-state-in-effect */
-    setStore(inv); setSales(orders); setSettings(readShopSettings()); setIosTab(isIosBrowserTab()); setLoaded(true);
+    setStore(inv); setSales(orders); setSettings(readShopSettings()); setFees(readFees()); setIosTab(isIosBrowserTab()); setLoaded(true);
     /* eslint-enable react-hooks/set-state-in-effect */
     // If the browser wiped data she'd loaded, say so; otherwise keep the record in sync.
     void whatWasCleared({ inventory: !!inv, sales: !!orders }).then((c) => { const msg = clearedMessage(c); if (msg) setCleared(msg); else rememberSaved(); });
@@ -50,12 +51,12 @@ export default function Shop() {
   function updateSettings(v: ShopSettings) { setSettings(v); saveShopSettings(v); }
 
   const report = useMemo(
-    () => (store ? analyzeInventory(store.items, todayIso(), { fees: DEFAULT_FEES, ...settings }) : null),
-    [store, settings],
+    () => (store ? analyzeInventory(store.items, todayIso(), { fees, ...settings }) : null),
+    [store, settings, fees],
   );
   const recs = useMemo(
-    () => (report ? recommend(report, sales?.sales ?? [], todayIso(), { fees: DEFAULT_FEES, ...settings }) : []),
-    [report, sales, settings],
+    () => (report ? recommend(report, sales?.sales ?? [], todayIso(), { fees, ...settings }) : []),
+    [report, sales, settings, fees],
   );
 
   return (
@@ -147,7 +148,7 @@ export default function Shop() {
                 </label>
               </div>
               <p className="mt-2 text-xs text-muted">
-                Estimates use Depop US fees: {DEFAULT_FEES.processingPct}% + ${DEFAULT_FEES.processingFixed} payment processing on what the buyer pays, plus {DEFAULT_FEES.boostPct}% when a boosted listing sells. Sold items with a payout in your sheet use the real number.
+                Estimates use the fee rates on List an item: {fees.processingPct}% + ${fees.processingFixed} payment processing on what the buyer pays, plus {fees.boostPct}% when a boosted listing sells. Sold items with a payout in your sheet use the real number.
               </p>
               <button type="button" onClick={() => downloadCsv(report)} className="mt-3 rounded-lg border border-line-strong px-3 py-2 text-xs font-semibold hover:bg-blush">
                 Download the full breakdown (CSV)
