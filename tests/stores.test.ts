@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { INVENTORY_KEY, readInventory, saveInventory, readShopSettings, saveShopSettings } from "@/lib/inventoryStore";
+import { DEFAULT_FEES } from "@/lib/depop";
+import { INVENTORY_KEY, readFees, readInventory, saveFees, saveInventory, readShopSettings, saveShopSettings } from "@/lib/inventoryStore";
 import { SALES_KEY, readSales, saveSales } from "@/lib/salesStore";
 import { rememberSaved } from "@/lib/savedFlag";
 import { DEFAULT_SETTINGS } from "@/lib/inventory";
@@ -16,6 +17,19 @@ beforeEach(() => {
   });
 });
 afterEach(() => vi.unstubAllGlobals());
+
+describe("fee rates", () => {
+  it("keeps only the ones she changed, and shrugs off a bad save", () => {
+    expect(readFees()).toEqual(DEFAULT_FEES);
+    saveFees({ ...DEFAULT_FEES, boostPct: 8, processingFixed: 0 });
+    expect([...store.values()]).toEqual(['{"processingFixed":0,"boostPct":8}']);
+    expect(readFees()).toEqual({ ...DEFAULT_FEES, boostPct: 8, processingFixed: 0 });
+    for (const bad of ["{", "[]", '{"boostPct":"8","salesTaxPct":-1,"x":2}']) {
+      store.set("snaplist.fees.v1", bad);
+      expect(readFees()).toEqual(DEFAULT_FEES);
+    }
+  });
+});
 
 describe("inventory store", () => {
   it("round-trips a save and clears on null", () => {
