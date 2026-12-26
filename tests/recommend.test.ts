@@ -26,6 +26,12 @@ describe("recommendations", () => {
   const recs = recommend(r, sales, "2026-10-04");
   const of = (k: string) => recs.filter((x) => x.kind === k);
 
+  it("doesn't count items ticked sold without a price as stock left to sell", () => {
+    const gone = Array.from({ length: 8 }, (_, i) => item({ sku: `G${i}`, name: "Tote bag", noSoldPrice: true }));
+    const stock = (xs: InvItem[]) => recommend(analyzeInventory(xs, "2026-10-04"), sales, "2026-10-04").find((x) => x.kind === "stock");
+    expect(stock([...items, ...gone])).toEqual(stock(items));
+  });
+
   it("says what to buy more of, with a max price that keeps her usual profit", () => {
     expect(of("buy")[0].title).toBe("Buy more thermals & henleys");
     expect(of("buy")[0].detail).toMatch(/pay up to \$\d/);

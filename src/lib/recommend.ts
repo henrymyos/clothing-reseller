@@ -120,7 +120,8 @@ export function recommend(r: Report, sales: Sale[] = [], today: string, s: Setti
   const since = (d: string) => (Date.parse(today) - Date.parse(d)) / 86_400_000;
   const recent = sold.filter((i) => i.soldDate && since(i.soldDate) <= 14).length;
   const perWeek = recent / 2;
-  const listed = r.unsold.filter((i) => i.listPrice != null).length;
+  // Ticked sold but missing its price: counted as unsold, but it is no longer there to sell.
+  const listed = r.unsold.filter((i) => i.listPrice != null && !i.noSoldPrice).length;
   if (perWeek >= 1) {
     const weeks = listed / perWeek;
     out.push({
