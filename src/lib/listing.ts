@@ -84,7 +84,10 @@ export function readRecent(): RecentListing[] {
   } catch { return []; }
 }
 function remember(v: RecentListing) {
-  const others = readRecent().filter((x) => !x.draft.photoMarks.some((m) => v.draft.photoMarks.includes(m)));
+  const all = readRecent();
+  // Only opened, not changed: it keeps its date and its place in the list.
+  if (all.some((x) => JSON.stringify({ ...x, at: v.at }) === JSON.stringify(v))) return;
+  const others = all.filter((x) => !x.draft.photoMarks.some((m) => v.draft.photoMarks.includes(m)));
   try { localStorage.setItem(RECENT_KEY, JSON.stringify([v, ...others].slice(0, MAX_RECENT))); } catch { /* storage full or blocked */ }
 }
 

@@ -108,7 +108,7 @@ export default function Shop() {
                 <ul className="mt-1 list-disc space-y-0.5 pl-5 text-ink-soft">{report.issues.map((x) => <li key={x}>{x}</li>)}</ul>
               </div>
             )}
-            <FeesCard r={report} />
+            <FeesCard r={report} boostPct={fees.boostPct} />
             <Years r={report} />
             <Months r={report} />
             <Groups r={report} />
@@ -412,7 +412,7 @@ function Summary({ r }: { r: Report }) {
   );
 }
 
-function FeesCard({ r }: { r: Report }) {
+function FeesCard({ r, boostPct }: { r: Report; boostPct: number }) {
   const t = r.totals;
   return (
     <Card>
@@ -420,7 +420,7 @@ function FeesCard({ r }: { r: Report }) {
       <p className="mt-2 text-sm text-ink-soft">
         Depop kept <b className="text-ink">{usd(t.fees)}</b> of {usd(t.grossSales)} in sales ({pct(t.grossSales ? t.fees / t.grossSales : 0)}).
         {t.boostedShare != null && t.boostFees != null && (
-          <> About <b className="text-ink">{pct(t.boostedShare)}</b> of your sales were boosted, which cost roughly <b className="text-ink">{usd(t.boostFees)}</b> ({DEFAULT_FEES.boostPct}% each) — your biggest fee. Worth testing: list a few items without boosting and see whether they sell as fast.</>
+          <> About <b className="text-ink">{pct(t.boostedShare)}</b> of your sales were boosted, which cost roughly <b className="text-ink">{usd(t.boostFees)}</b> ({boostPct}% each) — your biggest fee. Worth testing: list a few items without boosting and see whether they sell as fast.</>
         )}
       </p>
     </Card>
