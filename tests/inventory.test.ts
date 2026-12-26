@@ -205,6 +205,11 @@ describe("helpers", () => {
     const p = breakEvenPrice(5, true, DEFAULT_FEES);
     expect(profit({ price: p, cost: 5, boosted: true, sellerPaysShipping: false, shippingCost: 0 }).net).toBeGreaterThanOrEqual(0);
     expect(profit({ price: p - 0.05, cost: 5, boosted: true, sellerPaysShipping: false, shippingCost: 0 }).net).toBeLessThan(0);
+    // She pays the $4.50 label herself.
+    const own = breakEvenPrice(5, false, DEFAULT_FEES, 4.5);
+    const net = (price: number) => profit({ price, cost: 5, boosted: false, sellerPaysShipping: true, shippingCost: 4.5 }).net;
+    expect(net(own)).toBeGreaterThanOrEqual(0);
+    expect(net(own - 0.05)).toBeLessThan(0);
   });
   it("groups her kinds of items", () => {
     expect(itemGroup("Shouthouse dark gray Henley waffle knit thermal")).toBe("Thermals & henleys");
@@ -231,6 +236,8 @@ describe("helpers", () => {
     // Listed since the last import: count on from the row she copied, never backwards.
     expect(nextSku([{ sku: "0189" }] as InvItem[], "0190")).toBe("0191");
     expect(nextSku([{ sku: "0195" }] as InvItem[], "0190")).toBe("0196");
+    // Two listings written before either row was copied, then an old row copied again.
+    expect(nextSku([{ sku: "0189" }] as InvItem[], "0185", "0191", "0190 ", "")).toBe("0192");
     expect(sheetRow({ sku: "0190", name: "Gap henley", cost: "3.2", listPrice: "16", date: new Date(2026, 9, 4) }))
       .toBe("FALSE\t0190\tGap henley\t3.20\t\t10/4/2026\t16.00");
   });

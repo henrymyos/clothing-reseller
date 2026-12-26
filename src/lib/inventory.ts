@@ -188,11 +188,13 @@ export const payoutAt = (price: number, boosted: boolean, fees: Fees) =>
   profit({ price, cost: 0, boosted, sellerPaysShipping: false, shippingCost: 0, fees }).payout;
 
 // Lowest whole-dollar-ish price (to the cent) whose payout covers the cost.
-export function breakEvenPrice(cost: number, boosted: boolean, fees: Fees): number {
-  let lo = 0, hi = Math.max(5, cost * 3 + 10);
+// `label`: what the shipping label costs when she pays for it.
+export function breakEvenPrice(cost: number, boosted: boolean, fees: Fees, label: number | null = null): number {
+  const payoutAt = (price: number) => profit({ price, cost: 0, boosted, sellerPaysShipping: label != null, shippingCost: label ?? 0, fees }).payout;
+  let lo = 0, hi = Math.max(5, (cost + (label ?? 0)) * 3 + 10);
   for (let i = 0; i < 40; i++) {
     const mid = (lo + hi) / 2;
-    if (payoutAt(mid, boosted, fees) >= cost) hi = mid; else lo = mid;
+    if (payoutAt(mid) >= cost) hi = mid; else lo = mid;
   }
   return Math.ceil(hi * 100) / 100;
 }
@@ -382,10 +384,10 @@ export function inventoryToSales(items: InvItem[]): Sale[] {
     .map((i) => ({ title: i.name, brand: "", category: garmentFamily(i.name) === "other" ? itemGroup(i.name) : "", size: "", price: i.soldPrice!, date: i.soldDate }));
 }
 
-// Next SKU in her numbering ("0189" → "0190"). `copied` is the last one she pasted into
-// her sheet from here, which the imported copy doesn't have yet.
-export function nextSku(items: InvItem[], copied = ""): string {
-  const nums = [...items.map((i) => i.sku), copied].filter((k) => /^\d+$/.test(k));
+// Next SKU in her numbering ("0189" → "0190"). `listed` are the ones she used here (the last
+// row she copied, her recent listings), which the imported copy of her sheet doesn't have yet.
+export function nextSku(items: InvItem[], ...listed: string[]): string {
+  const nums = [...items.map((i) => i.sku), ...listed.map((k) => k.trim())].filter((k) => /^\d+$/.test(k));
   if (!nums.length) return "";
   const width = Math.max(...nums.map((k) => k.length));
   return String(Math.max(...nums.map(Number)) + 1).padStart(width, "0");
