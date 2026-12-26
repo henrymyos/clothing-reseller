@@ -4,7 +4,7 @@
 // how fast things sell, which kinds of items and which sourcing trips pay best,
 // and what to do about stock that isn't moving.
 
-import { DEFAULT_FEES, profit, type Fees } from "@/lib/depop";
+import { DEFAULT_FEES, amount, profit, type Fees } from "@/lib/depop";
 import { parseCsv, parseDate, parsePrice, type Sale } from "@/lib/sales";
 import { garmentFamily, median, quantile } from "@/lib/comps";
 
@@ -394,8 +394,9 @@ export function nextSku(items: InvItem[], copied = ""): string {
 // One row in her sheet's column order, ready to paste into Google Sheets.
 export function sheetRow(v: { sku: string; name: string; cost: string; listPrice: string; date: Date }): string {
   const d = `${v.date.getMonth() + 1}/${v.date.getDate()}/${v.date.getFullYear()}`;
-  const c = Number(v.cost), p = Number(v.listPrice);
-  return ["FALSE", v.sku, v.name, Number.isFinite(c) && v.cost ? c.toFixed(2) : "", "", d, Number.isFinite(p) && v.listPrice ? p.toFixed(2) : ""].join("\t");
+  // Read like the profit card does ("$5", "1,200"); a cost left blank here drops the item from My shop.
+  const cell = (typed: string) => (/\d/.test(typed) ? amount(typed).toFixed(2) : "");
+  return ["FALSE", v.sku, v.name, cell(v.cost), "", d, cell(v.listPrice)].join("\t");
 }
 
 // Search box: every word somewhere in the SKU or name, in any order. "nike hoodie" finds

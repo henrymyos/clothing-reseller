@@ -234,6 +234,12 @@ describe("helpers", () => {
     expect(sheetRow({ sku: "0190", name: "Gap henley", cost: "3.2", listPrice: "16", date: new Date(2026, 9, 4) }))
       .toBe("FALSE\t0190\tGap henley\t3.20\t\t10/4/2026\t16.00");
   });
+  it("puts a cost typed as $5 in the row, and leaves an empty one blank", () => {
+    const row = (cost: string, listPrice: string) => sheetRow({ sku: "1", name: "Coat", cost, listPrice, date: new Date(2026, 9, 4) });
+    expect(row("$5", "$1,200")).toBe("FALSE\t1\tCoat\t5.00\t\t10/4/2026\t1200.00");
+    expect(row("0", "")).toBe("FALSE\t1\tCoat\t0.00\t\t10/4/2026\t");
+    expect(row("", "?")).toBe("FALSE\t1\tCoat\t\t\t10/4/2026\t");
+  });
   it("turns sold items into sales history for pricing", () => {
     const items = (importInventory(SHEET) as { items: InvItem[] }).items;
     const s = inventoryToSales(items);
