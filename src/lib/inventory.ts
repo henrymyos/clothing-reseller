@@ -382,10 +382,10 @@ export function inventoryToSales(items: InvItem[]): Sale[] {
     .map((i) => ({ title: i.name, brand: "", category: garmentFamily(i.name) === "other" ? itemGroup(i.name) : "", size: "", price: i.soldPrice!, date: i.soldDate }));
 }
 
-// Next SKU in her numbering ("0189" → "0190"). `copied` is the last one she pasted into
-// her sheet from here, which the imported copy doesn't have yet.
-export function nextSku(items: InvItem[], copied = ""): string {
-  const nums = [...items.map((i) => i.sku), copied].filter((k) => /^\d+$/.test(k));
+// Next SKU in her numbering ("0189" → "0190"). `listed` are the ones she used here (the last
+// row she copied, her recent listings), which the imported copy of her sheet doesn't have yet.
+export function nextSku(items: InvItem[], ...listed: string[]): string {
+  const nums = [...items.map((i) => i.sku), ...listed.map((k) => k.trim())].filter((k) => /^\d+$/.test(k));
   if (!nums.length) return "";
   const width = Math.max(...nums.map((k) => k.length));
   return String(Math.max(...nums.map(Number)) + 1).padStart(width, "0");

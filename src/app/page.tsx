@@ -129,7 +129,8 @@ export default function Home() {
         throw new Error(res.status === 413 ? "Those photos are too large together — try fewer or smaller photos." : res.status === 504 ? "The AI took too long to answer. Try again in a minute." : text.slice(0, 160) || `Request failed (${res.status})`);
       }
       if (!res.ok) throw new Error(data.error || "Analysis failed");
-      return { result: data, draft: draftFrom(data, photos, draft, () => nextSku(inventory, readCopiedSku())) };
+      // Two items analyzed before their rows are copied must not share a number.
+      return { result: data, draft: draftFrom(data, photos, draft, () => nextSku(inventory, readCopiedSku(), ...readRecent().map((r) => r.draft.sku))) };
     }));
   }
 
