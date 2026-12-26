@@ -20,6 +20,18 @@ const SHEET = [
   "FALSE\t\t\t\t\t\t\t\t\t\t\t\t",
 ].join("\n");
 
+describe("the fees card", () => {
+  it("calls boosting the biggest fee only when it is", () => {
+    // $20 sales: unboosted keeps ~$18.7, boosted ~$16.3.
+    const sale = (revenue: number): InvItem =>
+      ({ sku: "", name: "Tee", cost: 1, purchased: "", listed: "", listPrice: null, sold: true, soldDate: "2026-06-01", soldPrice: 20, revenue });
+    const totals = (...paid: number[]) => analyzeInventory(paid.map(sale), "2026-12-26").totals;
+    expect(totals(16.3, 16.3)).toMatchObject({ boostedShare: 1, boostTopFee: true });
+    expect(totals(16.3, 18.7, 18.7, 18.7)).toMatchObject({ boostedShare: 0.25, boostTopFee: false });
+    expect(totals(18.7)).toMatchObject({ boostedShare: 0, boostFees: 0, boostTopFee: false });
+  });
+});
+
 describe("the year turning", () => {
   it("adds up each year an item sold in, whenever it was bought", () => {
     const sold = (soldDate: string, soldPrice: number, revenue: number, cost: number): InvItem =>
