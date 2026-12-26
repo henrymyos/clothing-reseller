@@ -95,6 +95,19 @@ describe("recent listings", () => {
     saveListing({ notes: "", result: null, draft: null }); // "New item" empties the form, not the list
     expect(readRecent()).toHaveLength(2);
   });
+  it("keeps the date and place of a listing that is only opened, until she edits it", () => {
+    vi.useFakeTimers({ now: 1000 });
+    const old = item(front, "41");
+    saveListing({ notes: "", result, draft: old });
+    vi.setSystemTime(2000);
+    saveListing({ notes: "", result, draft: item(other, "42") });
+    vi.setSystemTime(3000);
+    saveListing({ notes: "", result, draft: old });
+    expect(readRecent().map((r) => [r.draft.sku, r.at])).toEqual([["42", 2000], ["41", 1000]]);
+    saveListing({ notes: "", result, draft: { ...old, price: "20" } });
+    expect(readRecent().map((r) => [r.draft.sku, r.at])).toEqual([["41", 3000], ["42", 2000]]);
+    vi.useRealTimers();
+  });
   it("stops at the limit and never holds a photo", () => {
     const photo = (i: number) => `data:image/jpeg;base64,${"x".repeat(500)}${i}`;
     for (let i = 0; i < MAX_RECENT + 3; i++) saveListing({ notes: "", result, draft: item(photo(i), String(i)) });
