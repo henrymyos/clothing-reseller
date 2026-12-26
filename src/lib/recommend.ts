@@ -113,7 +113,7 @@ export function recommend(r: Report, sales: Sale[] = [], today: string, s: Setti
       detail: `Boosted items sold in a median ${db} day${db === 1 ? "" : "s"}, unboosted in ${dn} (${b.length} vs ${nb.length} sales). Boosting has cost about ${usd(Math.round(fee))} so far at ${s.fees.boostPct}% a sale.${helps ? " Keep boosting the slower kinds of items." : " Unboosted items sell about as fast, so skip the boost on your quick sellers and keep the money."}`,
     });
   } else if (b.length >= 5) {
-    out.push({ kind: "boost", title: "Try a few listings without boosting", detail: `Almost every sale was boosted, costing about ${usd(Math.round(r.totals.boostFees ?? 0))}. Leave a few fast sellers unboosted to see if they sell just as quickly.` });
+    out.push({ kind: "boost", title: "Try a few listings without boosting", detail: `${b.length} of ${known.length} sales were boosted, costing about ${usd(Math.round(r.totals.boostFees ?? 0))}. Leave a few fast sellers unboosted to see if they sell just as quickly.` });
   }
 
   // 7. Restock timing from the recent selling pace.

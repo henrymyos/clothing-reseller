@@ -108,12 +108,12 @@ export default function Shop() {
                 <ul className="mt-1 list-disc space-y-0.5 pl-5 text-ink-soft">{report.issues.map((x) => <li key={x}>{x}</li>)}</ul>
               </div>
             )}
-            <FeesCard r={report} boostPct={fees.boostPct} />
+            {report.totals.sold > 0 && <FeesCard r={report} boostPct={fees.boostPct} />}
             <Years r={report} />
             <Months r={report} />
             <Groups r={report} />
             <Hauls r={report} />
-            <BestWorst r={report} />
+            {report.totals.sold > 0 && <BestWorst r={report} />}
             </Section>
           </div>
         )}
@@ -419,8 +419,10 @@ function FeesCard({ r, boostPct }: { r: Report; boostPct: number }) {
       <Label>Fees</Label>
       <p className="mt-2 text-sm text-ink-soft">
         Depop kept <b className="text-ink">{usd(t.fees)}</b> of {usd(t.grossSales)} in sales ({pct(t.grossSales ? t.fees / t.grossSales : 0)}).
-        {t.boostedShare != null && t.boostFees != null && (
-          <> About <b className="text-ink">{pct(t.boostedShare)}</b> of your sales were boosted, which cost roughly <b className="text-ink">{usd(t.boostFees)}</b> ({boostPct}% each) — your biggest fee. Worth testing: list a few items without boosting and see whether they sell as fast.</>
+        {/* Whether boosting is worth it is advice from her own numbers: it's under "What to do next". */}
+        {t.boostedShare === 0 && " None of those sales look boosted."}
+        {!!t.boostedShare && t.boostFees != null && (
+          <> About <b className="text-ink">{pct(t.boostedShare)}</b> of your sales were boosted, which cost roughly <b className="text-ink">{usd(t.boostFees)}</b> ({boostPct}% each){t.boostTopFee && " — your biggest fee"}.</>
         )}
       </p>
     </Card>

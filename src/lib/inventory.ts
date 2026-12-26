@@ -259,6 +259,7 @@ export type Report = {
     medianDaysToSell: number | null; soldWithin7: number;
     offerShare: number; avgOfferOff: number | null;
     boostedShare: number | null; boostFees: number | null;
+    boostTopFee: boolean;                     // boosting cost more than everything else Depop kept
     estimatedPayouts: number;
   };
   months: { month: string; sold: number; sales: number; profit: number; spent: number }[];
@@ -328,6 +329,9 @@ export function analyzeInventory(raw: InvItem[], today: string, s: Settings = DE
       return { item, price, reason };
     });
 
+  const fees = r2(grossSales - payout);
+  const boostFees = withRev.length ? sum(boostedSold.map((i) => (i.soldPrice! * s.fees.boostPct) / 100)) : null;
+
   const issues: string[] = [];
   const skus = new Map<string, number>();
   for (const i of items) if (i.sku) skus.set(i.sku, (skus.get(i.sku) ?? 0) + 1);
@@ -353,7 +357,7 @@ export function analyzeInventory(raw: InvItem[], today: string, s: Settings = DE
     items, sold, unsold,
     totals: {
       items: items.length, sold: sold.length, unsold: unsold.length, sellThrough: items.length ? sold.length / items.length : 0,
-      grossSales, payout, fees: r2(grossSales - payout), costOfSold, profit: r2(payout - costOfSold),
+      grossSales, payout, fees, costOfSold, profit: r2(payout - costOfSold),
       totalSpent, cashBack: r2(payout - totalSpent),
       unsoldCost: sum(unsold.map((i) => i.cost)), unsoldPotential: sum(unsold.filter((i) => i.projected != null).map((i) => i.projected! + i.cost)),
       avgProfit: avg(sold.map((i) => i.profit!)), medianProfit: med(sold.map((i) => i.profit!)),
@@ -361,7 +365,7 @@ export function analyzeInventory(raw: InvItem[], today: string, s: Settings = DE
       medianDaysToSell: med(days), soldWithin7: days.length ? days.filter((d) => d <= 7).length / days.length : 0,
       offerShare: sold.length ? offered.length / sold.length : 0, avgOfferOff: avg(offered.map((i) => i.offerOff!)),
       boostedShare: withRev.length ? boostedSold.length / withRev.length : null,
-      boostFees: withRev.length ? sum(boostedSold.map((i) => (i.soldPrice! * s.fees.boostPct) / 100)) : null,
+      boostFees, boostTopFee: (boostFees ?? 0) > fees - (boostFees ?? 0),
       estimatedPayouts: est,
     },
     months,
