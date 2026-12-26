@@ -45,6 +45,7 @@ npm test                     # unit tests (vitest)
    Depop's own fields, not the description. Shipping weight and fee/profit math use editable Depop US defaults
    (processing 3.3% + $0.45 on item + shipping + tax, 12% boost fee — checked against real payouts); rates she changes stay on the device
    (`readFees`) and My shop's estimates use them too.
+   With a cost typed in, the profit card also gives the break-even price for judging offers.
    "Copy row" puts the new item on the clipboard in her inventory sheet's column order.
 
 ## My shop (`/shop`)

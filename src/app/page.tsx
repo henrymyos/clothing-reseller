@@ -11,7 +11,7 @@ import {
   type MeasurementKind,
 } from "@/lib/depop";
 import { Card, Label, input } from "@/components/ui";
-import { inventoryToSales, nextSku, sheetRow, type InvItem } from "@/lib/inventory";
+import { breakEvenPrice, inventoryToSales, nextSku, sheetRow, type InvItem } from "@/lib/inventory";
 import { readCopiedSku, readFees, readInventory, saveCopiedSku, saveFees } from "@/lib/inventoryStore";
 import { MAX_RECENT, draftFrom, readListing, readRecent, runningAnalysis, saveListing, savePhotos, startAnalysis, type Analyzed, type Draft, type RecentListing } from "@/lib/listing";
 import { readSales, type SalesStore } from "@/lib/salesStore";
@@ -493,6 +493,11 @@ function Results({ result, draft, setDraft }: { result: AnalyzeResponse; draft: 
           <Row k="You receive" v={money.payout} bold />
           <Row k="Profit after what you paid" v={money.net} bold color={money.net >= 0 ? "text-sage" : "text-cherry"} />
         </dl>
+        {/\d/.test(cost) && (
+          <p className="mt-2 text-sm text-ink-soft">
+            Got an offer? You break even at <strong>${breakEvenPrice(amount(cost), boosted, fees, sellerPaysShipping ? amount(shippingCost) : null).toFixed(2)}</strong>; anything above that is profit.
+          </p>
+        )}
         <details className="mt-2 text-xs text-muted">
           <summary className="cursor-pointer">Fee rates (edit if Depop&apos;s have changed)</summary>
           <div className="mt-2 grid grid-cols-3 gap-2">

@@ -188,11 +188,13 @@ export const payoutAt = (price: number, boosted: boolean, fees: Fees) =>
   profit({ price, cost: 0, boosted, sellerPaysShipping: false, shippingCost: 0, fees }).payout;
 
 // Lowest whole-dollar-ish price (to the cent) whose payout covers the cost.
-export function breakEvenPrice(cost: number, boosted: boolean, fees: Fees): number {
-  let lo = 0, hi = Math.max(5, cost * 3 + 10);
+// `label`: what the shipping label costs when she pays for it.
+export function breakEvenPrice(cost: number, boosted: boolean, fees: Fees, label: number | null = null): number {
+  const payoutAt = (price: number) => profit({ price, cost: 0, boosted, sellerPaysShipping: label != null, shippingCost: label ?? 0, fees }).payout;
+  let lo = 0, hi = Math.max(5, (cost + (label ?? 0)) * 3 + 10);
   for (let i = 0; i < 40; i++) {
     const mid = (lo + hi) / 2;
-    if (payoutAt(mid, boosted, fees) >= cost) hi = mid; else lo = mid;
+    if (payoutAt(mid) >= cost) hi = mid; else lo = mid;
   }
   return Math.ceil(hi * 100) / 100;
 }
