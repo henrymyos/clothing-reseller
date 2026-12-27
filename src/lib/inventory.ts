@@ -318,12 +318,13 @@ export function analyzeInventory(raw: InvItem[], today: string, s: Settings = DE
       const prices = [...(item.group === OTHER ? [] : groupSold.get(item.group) ?? [])].sort((a, b) => a - b);
       const typical = prices.length >= 3 ? Math.round(quantile(prices, 0.5)) : null;
       const floor = Math.ceil(item.breakEven! + 1);
-      let price = Math.round(item.listPrice! * 0.85);
+      // Toward what they usually sell for, one step at a time: straight to it, a $60 jacket was sent
+      // to $20 at once, and a $21 tee to $20 after weeks of no buyer.
+      const drop = Math.round(item.listPrice! * 0.85), most = Math.round(item.listPrice! * 0.7);
+      let price = Math.min(drop, Math.max(most, typical ?? drop));
       let reason = `listed ${item.ageDays} days`;
-      if (typical != null && item.listPrice! > typical) {
-        price = typical;
-        reason += `; your ${item.group.toLowerCase()} usually sell for ~$${typical}`;
-      } else reason += "; a 15% drop to get it moving";
+      if (typical != null && price < drop) reason += `; your ${item.group.toLowerCase()} usually sell for ~$${typical}${price > typical ? ", so go down in steps" : ""}`;
+      else reason += "; a 15% drop to get it moving";
       if (price < floor) { price = floor; reason += ` (kept above break-even $${item.breakEven!.toFixed(2)})`; }
       if (price >= item.listPrice!) { price = item.listPrice!; reason = `listed ${item.ageDays} days and already near break-even — try a re-list or bundle instead of a price cut`; }
       return { item, price, reason };

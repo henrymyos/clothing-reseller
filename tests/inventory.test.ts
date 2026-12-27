@@ -174,6 +174,16 @@ describe("profit report", () => {
     const trip = r.hauls.find((h) => h.date === "2026-07-26")!;
     expect(trip).toMatchObject({ spent: 2, returned: 21.38, paidBack: true });
   });
+  it("marks down in steps of 15% to 30% toward what she usually sells for", () => {
+    const tee = (over: object) => ({ sku: "", name: "Red tee", cost: 1, purchased: "", listed: "2026-01-01", listPrice: 20, sold: false, soldDate: "", soldPrice: null, revenue: null, ...over });
+    const sold = Array.from({ length: 3 }, () => tee({ sold: true, soldDate: "2026-01-05", soldPrice: 20 }));
+    const at = (listPrice: number) => analyzeInventory([...sold, tee({ listPrice })], "2026-03-01").stale[0];
+    expect([60, 25, 21, 15].map((p) => at(p).price)).toEqual([42, 20, 18, 13]);
+    expect(at(60).reason).toMatch(/usually sell for ~\$20, so go down in steps$/);
+    expect(at(25).reason).toMatch(/usually sell for ~\$20$/);
+    expect(at(21).reason).toMatch(/15% drop/);
+  });
+
   it("suggests markdowns for stale stock, never below break-even", () => {
     expect(r.stale.map((s) => s.item.sku)).toEqual(["0005"]); // the only one listed 30+ days
     const s = r.stale[0];
