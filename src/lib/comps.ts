@@ -77,6 +77,9 @@ export function parseDepopResult(r: { url: string; title: string; text: string }
 // Garment families — the first keyword found wins, so the type from Depop's
 // structured line (checked first) beats words in the title.
 const FAMILIES: [string, RegExp][] = [
+  // Only the fabric right in front: "sweatshirt with santa hat" is a sweatshirt.
+  ["hat", /\b(knit(ted)?|fleece)( [\w-]+)? (hats?|beanies?)\b/],
+  ["scarf", /\b(knit(ted)?|fleece)( [\w-]+)? (scarf|scarves)\b/],
   ["hoodie", /\b(hoodies?|hoody|sweatshirts?|crew ?necks?|pullover hood)/],
   // Waffle-knit thermals and henleys are long-sleeve tees on Depop, not knitwear.
   ["tee", /\b(thermals?|henleys?|waffle)\b/],
@@ -103,7 +106,7 @@ const ACCESSORIES: typeof FAMILIES = [
 // The last garment named wins over the fabric or cut in front of it: "fleece joggers
 // size M" aren't a jacket. Not when another garment follows ("dress shirt"), nor for the
 // second half of a pair ("Jeans & pants", "hoodie and joggers set").
-const LAST_GARMENT = /.*\b(?<!(?:&|\+|\band|\bwith) )(shorts|dress(?:es)?|gown|skirts?|(?<!denim )pants|sweatpants|joggers?|leggings|jumpsuits?|rompers?|hats?|beanies?|scarf)\b(.*)/;
+const LAST_GARMENT = /.*\b(?<!(?:&|\+|\band|\bwith) )(shorts|dress(?:es)?|gown|skirts?|(?<!denim )pants|sweatpants|joggers?|leggings|jumpsuits?|rompers?)\b(.*)/;
 export function garmentFamily(s: string): string {
   let t = s.toLowerCase();
   const [, garment, rest] = t.match(LAST_GARMENT) ?? [];
