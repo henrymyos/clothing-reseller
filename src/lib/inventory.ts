@@ -5,7 +5,7 @@
 // and what to do about stock that isn't moving.
 
 import { DEFAULT_FEES, amount, profit, type Fees } from "@/lib/depop";
-import { parseCsv, parseDate, parsePrice, type Sale } from "@/lib/sales";
+import { parseBareDate, parseCsv, parseDate, parsePrice, type Sale } from "@/lib/sales";
 import { garmentFamily, median, quantile } from "@/lib/comps";
 
 export type InvItem = {
@@ -64,7 +64,8 @@ export function mapInventoryColumns(header: string[]): Cols | null {
 }
 
 // noCost: items left out because nothing says what she paid (0 counts as a cost).
-export function importInventory(text: string): { items: InvItem[]; skipped: number; noCost: string[] } | { error: string } {
+// today: "YYYY-MM-DD", for dates typed without a year.
+export function importInventory(text: string, today = new Date().toLocaleDateString("en-CA")): { items: InvItem[]; skipped: number; noCost: string[] } | { error: string } {
   // Sheets puts quotes around a cell with a line break in it, which would cut its row in two.
   // Never across a tab: a lone " (a ditto mark) would pair with a later one and swallow the rows between.
   const unquoted = text.replace(/(^|[\t\n])"((?:[^"\t]|"")*)"(?=[\t\r\n]|$)/g, (_, before, cell) => before + cell.replace(/""/g, '"').replace(/\s+/g, " "));
@@ -92,7 +93,11 @@ export function importInventory(text: string): { items: InvItem[]; skipped: numb
     if (!name) { skipped++; continue; }
     if (cost == null) { noCost.push(get(r, c.sku) || name); continue; }
     const soldPrice = money(get(r, c.soldPrice));
-    const soldDate = parseDate(get(r, c.soldDate));
+    // Dates without a year take it from each other: bought, then listed, then sold.
+    const dates = { bought: get(r, c.purchased), listed: get(r, c.listed), sold: get(r, c.soldDate) };
+    const listedFull = parseDate(dates.listed);
+    const soldDate = parseDate(dates.sold) || parseBareDate(dates.sold, today, listedFull || parseDate(dates.bought));
+    const listed = listedFull || parseBareDate(dates.listed, soldDate || today, parseDate(dates.bought));
     const flag = get(r, c.sold).toLowerCase();
     const ticked = c.sold >= 0 && /^(true|yes|y|x|✓|✔|sold|1)$/.test(flag);
     const sold = c.sold >= 0 && flag ? ticked && soldPrice != null : soldPrice != null && !!soldDate;
@@ -100,8 +105,8 @@ export function importInventory(text: string): { items: InvItem[]; skipped: numb
       sku: get(r, c.sku).slice(0, 20),
       name,
       cost,
-      purchased: parseDate(get(r, c.purchased)),
-      listed: parseDate(get(r, c.listed)),
+      purchased: parseDate(dates.bought) || parseBareDate(dates.bought, listed || soldDate || today),
+      listed,
       listPrice: money(get(r, c.listPrice)),
       sold,
       soldDate: sold ? soldDate : "",

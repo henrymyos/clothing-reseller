@@ -124,6 +124,25 @@ describe("importing her sheet", () => {
     expect(a.totals.medianDaysToSell).toBe(4);
     expect(a.issues.join(" ")).toMatch(/^1 sold before the listing date|\s1 sold before the listing date/);
   });
+  it("gives a date typed without a year its year from the other dates in the row", () => {
+    const rows = [
+      "A\t3\t11/20/2026\t11/28/2026\t12/27\t12",  // sold yesterday, sheet loaded in January
+      "B\t3\t6/1/2025\t6/3/2025\t7/18\t12",       // sold right after it was listed, not a year later
+      "C\t3\t11/20\tNov 28\t5-Jan\t12",            // all three bare, across New Year
+      "D\t3\t12/30\t1/2\t\t",                      // unsold
+      "E\t3\t13/40\t2/30\t\t",                     // not dates
+    ];
+    const r = importInventory(["Name\tCost\tPurchase date\tListed date\tSold date\tSold price", ...rows].join("\n"), "2027-01-10");
+    if ("error" in r) throw new Error(r.error);
+    expect(r.items.map((i) => [i.purchased, i.listed, i.soldDate])).toEqual([
+      ["2026-11-20", "2026-11-28", "2026-12-27"],
+      ["2025-06-01", "2025-06-03", "2025-07-18"],
+      ["2026-11-20", "2026-11-28", "2027-01-05"],
+      ["2026-12-30", "2027-01-02", ""],
+      ["", "", ""],
+    ]);
+  });
+
   it("reads a date that doesn't exist as blank, so no average turns into NaN", () => {
     for (const d of ["18/7/2026", "2/30/2026", "2026-13-01", "0/5/2026"]) expect(parseDate(d)).toBe("");
     const r = importInventory("Name\tCost\tListed date\tSold date\tSold price\tSold\nTee\t3\t18/7/2026\t7/20/2026\t12\tTRUE\nTee\t3\t7/1/2026\t7/5/2026\t12\tTRUE");

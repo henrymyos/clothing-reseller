@@ -64,6 +64,20 @@ export function parseDate(v: string): string {
   if (m && !m[1] !== !m[3]) return realDate(m[4], String(MONTHS.indexOf(m[2].toLowerCase()) + 1), m[1] ?? m[3]);
   return "";
 }
+
+// "12/27", "Dec 27", "27-Dec": Google Sheets shows a date the way it was typed, often without
+// its year. Gives the first such day from `from` on, else the last one up to `to`.
+export function parseBareDate(v: string, to: string, from = ""): string {
+  const s = (v || "").trim();
+  const n = s.match(/^(\d{1,2})[/-](\d{1,2})$/);
+  const w = s.match(/^([a-z]{3})[a-z]*\.? (\d{1,2})$/i) ?? s.match(/^(\d{1,2})[ -]([a-z]{3})[a-z]*\.?$/i);
+  if (!n && !w) return "";
+  const named = w && (/\d/.test(w[1]) ? [w[2], w[1]] : [w[1], w[2]]);
+  const [m, d] = named ? [String(MONTHS.indexOf(named[0].toLowerCase()) + 1), named[1]] : [n![1], n![2]];
+  // Eight years back always reaches a leap day.
+  const days = Array.from({ length: 9 }, (_, i) => realDate(String(Number(to.slice(0, 4)) - i), m, d)).filter((x) => x && x <= to);
+  return (from && days.filter((x) => x >= from).at(-1)) || days[0] || "";
+}
 function realDate(y: string, m: string, d: string): string {
   const t = new Date(Date.UTC(Number(y), Number(m) - 1, Number(d)));
   return t.getUTCMonth() === Number(m) - 1 && t.getUTCDate() === Number(d)
