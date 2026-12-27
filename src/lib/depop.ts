@@ -295,7 +295,10 @@ export function enrichHeadline(headline: string, candidates: string[], color = "
   // The whole colour ("navy blue", "black and white"), not a later one ("gray crewneck with red logo").
   if (c0 >= 0) at = c0 + 1;
   while (at > 0 && ((isColor(words[at]) && !taken(at)) || (/^(and|&)$/i.test(words[at] ?? "") && isColor(words[at + 1])))) at++;
-  const needColor = at < 0 && color.trim() && !/^multi$/i.test(color.trim());
+  // "Gray Mickey Mouse", "Black Sabbath": the item's colour or part of the name, the words can't tell. Not said twice.
+  const shade = (w: string) => key(w).replace("gray", "grey");
+  const said = words.slice(0, 7).some((w, i) => (i < bStart || i >= bEnd) && shade(w) === shade(color));
+  const needColor = at < 0 && !said && color.trim() && !/^multi$/i.test(color.trim());
   if (at < 0) {
     const g = words.findIndex((w, i) => i > 0 && !taken(i) && GARMENT_WORDS.test(lettersOnly(w)));
     at = g > 0 ? g : words.length;
