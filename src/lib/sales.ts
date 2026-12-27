@@ -207,7 +207,7 @@ export function matchMySales(target: Pick<Analysis, "brand" | "brandTier" | "ite
 export function cleanSales(x: unknown): Sale[] {
   if (!Array.isArray(x)) return [];
   const out: Sale[] = [];
-  for (const s of x.slice(0, MAX_SALES)) {
+  for (const s of x.slice(-MAX_SALES)) { // newest last, in her sheet and in imports
     if (!s || typeof s !== "object") continue;
     const o = s as Record<string, unknown>;
     const price = typeof o.price === "number" && Number.isFinite(o.price) && o.price > 0 && o.price < 100000 ? o.price : null;

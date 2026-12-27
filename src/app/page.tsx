@@ -284,8 +284,10 @@ function Results({ result, draft, setDraft }: { result: AnalyzeResponse; draft: 
   const { cost, boosted, sellerPaysShipping, shippingCost, sheetName, manual } = draft;
   const [manualText, setManualText] = useState(manual.join(", "));
   const parsedManual = parseManualComps(manualText);
-  const shown = manual.length ? repriceWithManual(result, manual) : { suggested: result.suggestedPrice, low: result.priceLow, high: result.priceHigh, basis: result.priceBasis, reasoning: result.priceReasoning };
-  const applyManual = () => setDraft({ ...draft, manual: parsedManual.prices, price: String(repriceWithManual(result, parsedManual.prices).suggested) });
+  // Priced on the condition and flaws as she corrected them, not as the AI read them.
+  const edited = { ...result, condition: draft.condition, visibleFlaws: draft.flaws.filter((f) => f.trim()) };
+  const shown = manual.length ? repriceWithManual(edited, manual) : { suggested: result.suggestedPrice, low: result.priceLow, high: result.priceHigh, basis: result.priceBasis, reasoning: result.priceReasoning };
+  const applyManual = () => setDraft({ ...draft, manual: parsedManual.prices, price: String(repriceWithManual(edited, parsedManual.prices).suggested) });
   const clearManual = () => { setManualText(""); setDraft({ ...draft, manual: [], price: String(result.suggestedPrice) }); };
   const price = Number(draft.price) || 0;
   const money = profit({ price, cost: amount(cost), boosted, sellerPaysShipping, shippingCost: amount(shippingCost), fees });
