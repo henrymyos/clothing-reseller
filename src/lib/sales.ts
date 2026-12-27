@@ -179,10 +179,14 @@ export function matchMySales(target: Pick<Analysis, "brand" | "brandTier" | "ite
   const keyWords = designWords(target);
   // No family for it ("Quarter zip", "Swimsuit"): only her sales that use the same word are the
   // same kind. Without this, all of them were, and a quarter zip got the typical price of a tee.
-  const kind = normWords(target.itemType).at(-1) ?? "";
+  // A sale that is another kind has to name the whole type: "full zip hoodie" isn't a quarter zip,
+  // "quarter zip sweatshirt" is, and so is one her sheet groups under "Sweaters & fleece".
+  const type = normWords(target.itemType);
+  const kind = type.at(-1) ?? "";
   const sameFamily = sales.filter((s) => {
     const words = `${s.category} ${s.title}`;
-    return fam === "other" ? normWords(words).includes(kind) : garmentFamily(words) === fam;
+    if (garmentFamily(words) === fam) return fam !== "other" || normWords(words).includes(kind);
+    return fam === "other" && ` ${normWords(words).join(" ")} `.includes(` ${type.join(" ")} `);
   });
   const scored: SaleMatch[] = sameFamily.map((s) => {
     const brandOk = brandMatches(target.brand, s.brand) || titleStartsWithBrand(s.title, target.brand)
