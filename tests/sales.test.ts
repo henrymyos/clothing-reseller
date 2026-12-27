@@ -97,6 +97,10 @@ describe("matchMySales", () => {
     ]);
     expect(m.matches.map((s) => s.title)).toEqual(["Grey script tee", "Vintage Champion tee", "Red Champion tee"]);
   });
+  it("keeps her newest sales when there are too many", () => {
+    const kept = cleanSales(Array.from({ length: MAX_SALES + 2 }, (_, i) => ({ title: `t${i}`, price: 10 })));
+    expect([kept.length, kept[0].title, kept.at(-1)!.title]).toEqual([MAX_SALES, "t2", `t${MAX_SALES + 1}`]);
+  });
   it("cleans whatever the client sends", () => {
     expect(cleanSales([{ title: "x", price: 10, buyer: "Jane" }, { title: "", price: 5 }, { title: "y", price: -1 }, "junk"]))
       .toEqual([{ title: "x", price: 10, brand: "", category: "", size: "", date: "" }]);
