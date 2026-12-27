@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { MAX_RECENT, draftFrom, readListing, readRecent, runningAnalysis, saveListing, savePhotos, startAnalysis, type Analyzed } from "@/lib/listing";
+import { MAX_RECENT, draftFrom, readListing, readRecent, runningAnalysis, saveListing, savePhotos, startAnalysis, withCondition, type Analyzed } from "@/lib/listing";
 import type { AnalyzeResponse } from "@/lib/schema";
 
 const result = {
@@ -23,6 +23,21 @@ describe("draftFrom", () => {
   });
   it("never carries one item's measurements into another", () => {
     expect(draftFrom(result, [other], edited, () => "42")).toMatchObject({ sku: "42", measurements: {}, cost: "" });
+  });
+});
+
+describe("withCondition", () => {
+  const r = { ...result, mySales: null, comps: null, modelPrice: { suggested: 10, low: 8, high: 12 } } as unknown as AnalyzeResponse;
+  const draft = { ...draftFrom(r, [front], null, () => "41"), condition: "Used - Good" as const, manual: [30, 30], price: "21" };
+
+  it("moves a price that came from her Depop prices, and back again", () => {
+    const fair = withCondition(r, draft, "Used - Fair");
+    expect(fair).toMatchObject({ condition: "Used - Fair", price: "10" });
+    expect(withCondition(r, fair, "Used - Good").price).toBe("21");
+  });
+  it("keeps a price she typed, and one with no Depop prices behind it", () => {
+    expect(withCondition(r, { ...draft, price: "25" }, "Used - Fair")).toMatchObject({ condition: "Used - Fair", price: "25" });
+    expect(withCondition(r, { ...draft, manual: [] }, "Used - Fair").price).toBe("21");
   });
 });
 

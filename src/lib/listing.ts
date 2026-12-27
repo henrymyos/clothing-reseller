@@ -2,6 +2,7 @@
 // this tab so opening My shop, or a phone reloading the tab, doesn't throw it away.
 import type { AnalyzeResponse } from "@/lib/schema";
 import type { Condition, MeasurementKind } from "@/lib/depop";
+import { repriceWithManual } from "@/lib/pricing";
 
 // Everything the seller can edit after the analysis. The Depop description is
 // rebuilt from these on every change, so the copied text always matches.
@@ -39,6 +40,13 @@ export function draftFrom(r: AnalyzeResponse, photos: string[], prev: Draft | nu
     sellerPaysShipping: same?.sellerPaysShipping ?? false, shippingCost: same?.shippingCost ?? "",
     manual: [], photoMarks,
   };
+}
+
+/** Her new condition. It moves a price based on her Depop prices, unless she typed her own. */
+export function withCondition(r: AnalyzeResponse, d: Draft, condition: Condition): Draft {
+  const suggested = (c: Condition) => String(repriceWithManual({ ...r, condition: c }, d.manual).suggested);
+  const follows = d.manual.length > 0 && d.price === suggested(d.condition);
+  return { ...d, condition, price: follows ? suggested(condition) : d.price };
 }
 
 // sessionStorage, not localStorage: photos are ~1 MB and must not crowd out her saved
