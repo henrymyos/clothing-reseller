@@ -57,6 +57,16 @@ describe("recommendations", () => {
     expect(of("stock")[0].detail).toMatch(/sold ~5 a week/);
     expect(of("markdown")[0].title).toBe("Mark down 5 slow items"); // 3 jeans + 2 thermals listed 30+ days
   });
+  it("doesn't count slow items already near break-even as ones to mark down", () => {
+    const slow = item({ name: "Tote bag", cost: 12, listed: "2026-07-01", listPrice: 15 });
+    const markdown = (xs: InvItem[]) => recommend(analyzeInventory(xs, "2026-10-04"), [], "2026-10-04").find((x) => x.kind === "markdown")!;
+    const some = markdown([...items, slow]);
+    expect(some.title).toBe("Mark down 5 slow items");
+    expect(some.detail).toMatch(/1 more is already near break-even: re-list or bundle it instead/);
+    const none = markdown([...items.filter((i) => i.sold), slow]);
+    expect(none.title).toBe("Re-list or bundle 1 slow item");
+    expect(none.detail).toMatch(/^It's been listed 30\+ days with \$12 paid in/);
+  });
   it("stays quiet with too little history", () => {
     expect(recommend(analyzeInventory(items.slice(0, 3), "2026-10-04"), [], "2026-10-04")).toEqual([]);
   });

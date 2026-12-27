@@ -134,7 +134,13 @@ export function recommend(r: Report, sales: Sale[] = [], today: string, s: Setti
   // 8. Stale stock.
   if (r.stale.length) {
     const tied = r.stale.reduce((n, x) => n + x.item.cost, 0);
-    out.push({ kind: "markdown", title: `Mark down ${r.stale.length} slow item${r.stale.length === 1 ? "" : "s"}`, detail: `They've been listed ${s.staleDays}+ days with ${usd(Math.round(tied))} paid in. Suggested prices are in “Not moving” below.` });
+    // Some already sit near break-even: "Not moving" says to re-list or bundle those, not to cut.
+    const cuts = r.stale.filter((x) => x.price < x.item.listPrice!).length, held = r.stale.length - cuts;
+    const items = (n: number) => `${n} slow item${n === 1 ? "" : "s"}`;
+    const detail = `${r.stale.length === 1 ? "It's" : "They've"} been listed ${s.staleDays}+ days with ${usd(Math.round(tied))} paid in.`;
+    out.push(cuts
+      ? { kind: "markdown", title: `Mark down ${items(cuts)}`, detail: `${detail} Suggested prices are in “Not moving” below.${held ? ` ${held} more ${held === 1 ? "is" : "are"} already near break-even: re-list or bundle ${held === 1 ? "it" : "them"} instead.` : ""}` }
+      : { kind: "markdown", title: `Re-list or bundle ${items(held)}`, detail: `${detail} The price is already near break-even, so a cut would lose money.` });
   }
   return out;
 }
