@@ -56,6 +56,12 @@ describe("importSalesCsv", () => {
 });
 
 describe("matchMySales", () => {
+  it("a hat, or a kind it doesn't know, isn't priced from every sale she made", () => {
+    const old = ["Nike hoodie", "Nike tee", "Nike jacket", "Nike quarter zip"].map((title, i): Sale => ({ title, brand: "Nike", category: "", size: "M", price: 20 + i, date: "2026-12-01" }));
+    const like = (itemType: string) => matchMySales({ brand: "Nike", brandTier: "mainstream", itemType, distinctiveFeatures: [], searchQuery: "" }, old);
+    expect(like("Trucker hat")).toMatchObject({ matches: [], familyMedian: null, familyCount: 0 });
+    expect(like("Quarter-zip").matches.map((s) => s.title)).toEqual(["Nike quarter zip"]);
+  });
   const sales = (importSalesCsv(CSV) as { sales: Sale[] }).sales;
   it("finds her sold cardigans by brand for a branded knit", () => {
     const m = matchMySales({ brand: "Sonoma", brandTier: "mainstream", itemType: "Cardigan", distinctiveFeatures: ["cable knit"], searchQuery: "sonoma cardigan" }, sales);

@@ -83,24 +83,32 @@ const FAMILIES: [string, RegExp][] = [
   ["knit", /\b(jumpers?|sweaters?|cardigans?|knit)/],
   ["tee", /\b(t-?shirts?|tees?)\b/],
   ["shirt", /\b(shirts?|blouses?|button[- ]?(up|down))\b/],
-  ["jacket", /\b(jackets?|coats?|gilets?|windbreakers?|parkas?|puffers?|blazers?|bombers?|fleeces?|anoraks?)\b/],
+  ["jacket", /\b(jackets?|coats?|gilets?|windbreakers?|parkas?|puffers?|blazers?|bombers?|fleeces?|anoraks?|shackets?)\b/],
   ["jeans", /\b(jeans|denim pants)\b/],
-  ["shorts", /\bshorts\b/], // before trousers: "cargo shorts size 32"
+  ["shorts", /\b(shorts|jorts|sweatshorts)\b/], // before trousers: "cargo shorts size 32"
   ["trousers", /\b(trousers|pants|sweatpants|joggers?|tracksuits?|chinos|cargos?|dungarees|overalls|leggings)\b/],
   ["dress", /\b(dress|dresses|gown)\b/],
-  ["skirt", /\bskirts?\b/],
+  ["skirt", /\b(skirts?|skorts?)\b/],
+  ["jumpsuit", /\b(jumpsuits?|rompers?|playsuits?)\b/],
   ["top", /\b(tops?|tank|vests?|camis?|crop|bodysuits?|polos?|jerseys?|corsets?)\b/],
-  ["shoes", /\b(trainers|sneakers|boots|shoes|heels|sandals|loafers)\b/],
+  ["shoes", /\b(trainers|sneakers|boots|shoes|heels|sandals|loafers|cleats|clogs)\b/],
+];
+// Only when no garment above is named.
+const ACCESSORIES: typeof FAMILIES = [
+  ["hat", /\b(hats?|caps?(?! sleeve)|beanies?|snapbacks?)\b/],
+  ["bag", /\b(bags?|totes?|purses?|handbags?|backpacks?)\b/],
+  ["scarf", /\b(scarf|scarves)\b/],
+  ["belt", /\bbelts?\b/],
 ];
 // The last garment named wins over the fabric or cut in front of it: "fleece joggers
 // size M" aren't a jacket. Not when another garment follows ("dress shirt"), nor for the
 // second half of a pair ("Jeans & pants", "hoodie and joggers set").
-const LAST_GARMENT = /.*\b(?<!(?:&|\+|\band|\bwith) )(shorts|dress(?:es)?|gown|skirts?|(?<!denim )pants|sweatpants|joggers?|leggings)\b(.*)/;
+const LAST_GARMENT = /.*\b(?<!(?:&|\+|\band|\bwith) )(shorts|dress(?:es)?|gown|skirts?|(?<!denim )pants|sweatpants|joggers?|leggings|jumpsuits?|rompers?|hats?|beanies?|scarf)\b(.*)/;
 export function garmentFamily(s: string): string {
   let t = s.toLowerCase();
   const [, garment, rest] = t.match(LAST_GARMENT) ?? [];
   if (garment && !FAMILIES.some(([, rx]) => rx.test(rest))) t = garment;
-  for (const [fam, rx] of FAMILIES) if (rx.test(t)) return fam;
+  for (const [fam, rx] of [...FAMILIES, ...ACCESSORIES]) if (rx.test(t)) return fam;
   return "other";
 }
 
