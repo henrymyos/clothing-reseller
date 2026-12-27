@@ -61,6 +61,10 @@ describe("matchMySales", () => {
     const like = (itemType: string) => matchMySales({ brand: "Nike", brandTier: "mainstream", itemType, distinctiveFeatures: [], searchQuery: "" }, old);
     expect(like("Trucker hat")).toMatchObject({ matches: [], familyMedian: null, familyCount: 0 });
     expect(like("Quarter-zip").matches.map((s) => s.title)).toEqual(["Nike quarter zip"]);
+    // "Zip" alone doesn't make a full-zip hoodie one; her own quarter zips count under any group or fabric.
+    old.push(...["Nike full zip hoodie", "Nike zip up jacket"].map((title) => ({ ...old[0], title })),
+      { ...old[0], title: "Nike swoosh quarter zip", category: "Sweaters & fleece" }, { ...old[0], title: "Nike quarter zip sweatshirt" });
+    expect(like("Quarter zip").matches.map((s) => s.title).sort()).toEqual(["Nike quarter zip", "Nike quarter zip sweatshirt", "Nike swoosh quarter zip"]);
   });
   const sales = (importSalesCsv(CSV) as { sales: Sale[] }).sales;
   it("finds her sold cardigans by brand for a branded knit", () => {

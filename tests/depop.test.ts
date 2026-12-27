@@ -112,6 +112,10 @@ describe("enrichHeadline", () => {
     expect(line("Majestic gray Boston Red Sox crewneck sweatshirt", "Grey", "Majestic")).toBe("Majestic gray indie skater winter Boston Red Sox crewneck sweatshirt");
     expect(line("Detroit Red Wings hockey sweatshirt", "White")).toBe("Detroit Red Wings hockey white indie skater winter sweatshirt");
     expect(line("maroon Western Michigan University crewneck", "Burgundy")).toBe("maroon indie skater winter Western Michigan University crewneck");
+    // A colour in front of a name can be either ("Black Sabbath"), so the name stays whole and the colour isn't repeated.
+    expect(line("Gray Mickey Mouse sweatshirt", "Grey")).toBe("Gray Mickey Mouse indie skater winter sweatshirt");
+    expect(line("Black Sabbath tee", "Black")).toBe("Black Sabbath indie skater winter tee");
+    expect(line("Black Diamond jacket", "Black", "Black Diamond")).toBe("Black Diamond black indie skater winter jacket");
     // Capitals alone don't make a name of the item's own words.
     expect(line("Nike Gray Hoodie", "Grey", "Nike")).toBe("Nike Gray indie skater winter Hoodie");
   });
