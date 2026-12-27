@@ -131,6 +131,8 @@ describe("importing her sheet", () => {
       "C\t3\t11/20\tNov 28\t5-Jan\t12",            // all three bare, across New Year
       "D\t3\t12/30\t1/2\t\t",                      // unsold
       "E\t3\t13/40\t2/30\t\t",                     // not dates
+      "F\t3\t6/1/2025\t8/1\t7/18\t12",           // sold almost a year after it was listed
+      "G\t3\t6/1/2025\t8/1\t9/18/2026\t12",      // only the listing is bare
     ];
     const r = importInventory(["Name\tCost\tPurchase date\tListed date\tSold date\tSold price", ...rows].join("\n"), "2027-01-10");
     if ("error" in r) throw new Error(r.error);
@@ -140,6 +142,8 @@ describe("importing her sheet", () => {
       ["2026-11-20", "2026-11-28", "2027-01-05"],
       ["2026-12-30", "2027-01-02", ""],
       ["", "", ""],
+      ["2025-06-01", "2025-08-01", "2026-07-18"],
+      ["2025-06-01", "2025-08-01", "2026-09-18"],
     ]);
   });
 

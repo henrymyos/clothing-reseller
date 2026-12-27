@@ -95,9 +95,11 @@ export function importInventory(text: string, today = new Date().toLocaleDateStr
     const soldPrice = money(get(r, c.soldPrice));
     // Dates without a year take it from each other: bought, then listed, then sold.
     const dates = { bought: get(r, c.purchased), listed: get(r, c.listed), sold: get(r, c.soldDate) };
-    const listedFull = parseDate(dates.listed);
-    const soldDate = parseDate(dates.sold) || parseBareDate(dates.sold, today, listedFull || parseDate(dates.bought));
-    const listed = listedFull || parseBareDate(dates.listed, soldDate || today, parseDate(dates.bought));
+    const boughtFull = parseDate(dates.bought), soldFull = parseDate(dates.sold);
+    // Listed before sold: a sale is only placed right once the listing it follows has its year.
+    const listedFirst = parseDate(dates.listed) || (boughtFull && parseBareDate(dates.listed, soldFull || today, boughtFull));
+    const soldDate = soldFull || parseBareDate(dates.sold, today, listedFirst || boughtFull);
+    const listed = listedFirst || parseBareDate(dates.listed, soldDate || today);
     const flag = get(r, c.sold).toLowerCase();
     const ticked = c.sold >= 0 && /^(true|yes|y|x|✓|✔|sold|1)$/.test(flag);
     const sold = c.sold >= 0 && flag ? ticked && soldPrice != null : soldPrice != null && !!soldDate;
@@ -105,7 +107,7 @@ export function importInventory(text: string, today = new Date().toLocaleDateStr
       sku: get(r, c.sku).slice(0, 20),
       name,
       cost,
-      purchased: parseDate(dates.bought) || parseBareDate(dates.bought, listed || soldDate || today),
+      purchased: boughtFull || parseBareDate(dates.bought, listed || soldDate || today),
       listed,
       listPrice: money(get(r, c.listPrice)),
       sold,
