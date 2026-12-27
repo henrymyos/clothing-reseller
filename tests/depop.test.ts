@@ -107,6 +107,24 @@ describe("enrichHeadline", () => {
     expect(insertKeywords("Vintage Knit Works sweater", ["winter"], "Knit Works")).toBe("Vintage Knit Works winter sweater");
     expect(insertKeywords("Vintage US Polo Assn shirt", ["winter"], "US Polo Assn")).toBe("Vintage US Polo Assn winter shirt");
   });
+  it("keeps the name of a team, school or band in one piece", () => {
+    const line = (h: string, color: string, brand = "Unbranded") => insertKeywords(enrichHeadline(h, ["indie", "skater"], color, brand), ["winter"], brand);
+    expect(line("Majestic gray Boston Red Sox crewneck sweatshirt", "Grey", "Majestic")).toBe("Majestic gray indie skater winter Boston Red Sox crewneck sweatshirt");
+    expect(line("Detroit Red Wings hockey sweatshirt", "White")).toBe("Detroit Red Wings hockey white indie skater winter sweatshirt");
+    expect(line("maroon Western Michigan University crewneck", "Burgundy")).toBe("maroon indie skater winter Western Michigan University crewneck");
+    // Capitals alone don't make a name of the item's own words.
+    expect(line("Nike Gray Hoodie", "Grey", "Nike")).toBe("Nike Gray indie skater winter Hoodie");
+  });
+  it("puts style words after the item's colour, not a later one", () => {
+    expect(enrichHeadline("Nike gray crewneck with red logo", ["indie", "skater"], "Grey", "Nike")).toBe("Nike gray indie skater crewneck with red logo");
+    expect(enrichHeadline("Gap black and white striped tee", ["indie", "skater"], "Black", "Gap")).toBe("Gap black and white indie skater striped tee");
+    expect(enrichHeadline("Gap light wash jeans", ["indie", "skater"], "Blue", "Gap")).toBe("Gap light wash blue indie skater jeans");
+  });
+  it("doesn't tag a singer or a school as a style", () => {
+    expect(rankKeywords([], { text: "Sabrina Carpenter tour tee" })).toEqual([]);
+    expect(rankKeywords([], { text: "Western Michigan University crewneck" })).toEqual([]);
+    expect(rankKeywords([], { text: "Western pearl snap shirt, Carpenter jeans" })).toEqual(["western", "carpenter", "workwear"]);
+  });
   it("adds style words after the colour, like her listings", () => {
     expect(enrichHeadline("Old Navy gray waffle knit thermal long sleeve casual shirt", ["Casual", "Indie", "thermal", "skate", "winter"]))
       .toBe("Old Navy gray indie skater waffle knit thermal long sleeve casual shirt");
