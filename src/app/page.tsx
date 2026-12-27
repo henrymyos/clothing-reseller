@@ -13,7 +13,7 @@ import {
 import { Card, Label, input } from "@/components/ui";
 import { breakEvenPrice, inventoryToSales, nextSku, sheetRow, type InvItem } from "@/lib/inventory";
 import { readCopiedSku, readFees, readInventory, saveCopiedSku, saveFees } from "@/lib/inventoryStore";
-import { MAX_RECENT, draftFrom, readListing, readRecent, runningAnalysis, saveListing, savePhotos, startAnalysis, type Analyzed, type Draft, type RecentListing } from "@/lib/listing";
+import { MAX_RECENT, draftFrom, readListing, readRecent, runningAnalysis, saveListing, savePhotos, startAnalysis, withCondition, type Analyzed, type Draft, type RecentListing } from "@/lib/listing";
 import { readSales, type SalesStore } from "@/lib/salesStore";
 import { clearedMessage, whatWasCleared } from "@/lib/savedFlag";
 import { StyledPhotos } from "@/components/StyledPhotos";
@@ -423,7 +423,7 @@ function Results({ result, draft, setDraft }: { result: AnalyzeResponse; draft: 
         <Label>Condition & flaws</Label>
         <div className="mt-2 flex flex-wrap gap-2">
           {CONDITIONS.map((c) => (
-            <button key={c} type="button" aria-pressed={draft.condition === c} onClick={() => set("condition", c)}
+            <button key={c} type="button" aria-pressed={draft.condition === c} onClick={() => setDraft(withCondition(result, draft, c))}
               className={`rounded-full border px-3 py-1 text-sm pointer-coarse:min-h-11 ${draft.condition === c ? "border-cherry bg-cherry text-on-cherry" : "border-line-strong bg-surface"}`}>{c}</button>
           ))}
         </div>
