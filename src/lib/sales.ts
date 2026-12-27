@@ -177,9 +177,12 @@ function titleStartsWithBrand(title: string, brand: string): boolean {
 export function matchMySales(target: Pick<Analysis, "brand" | "brandTier" | "itemType" | "distinctiveFeatures" | "searchQuery">, sales: Sale[]): MySales {
   const fam = garmentFamily(target.itemType);
   const keyWords = designWords(target);
+  // No family for it ("Quarter zip", "Swimsuit"): only her sales that use the same word are the
+  // same kind. Without this, all of them were, and a quarter zip got the typical price of a tee.
+  const kind = normWords(target.itemType).at(-1) ?? "";
   const sameFamily = sales.filter((s) => {
-    const f = garmentFamily(`${s.category} ${s.title}`);
-    return fam === "other" || f === fam;
+    const words = `${s.category} ${s.title}`;
+    return fam === "other" ? normWords(words).includes(kind) : garmentFamily(words) === fam;
   });
   const scored: SaleMatch[] = sameFamily.map((s) => {
     const brandOk = brandMatches(target.brand, s.brand) || titleStartsWithBrand(s.title, target.brand)

@@ -49,6 +49,10 @@ describe("garment families", () => {
       ["Knit skirt (NWT)", "skirt"], ["Dress shirt size L", "shirt"], ["Denim pants size 32", "jeans"],
       // The second half of a pair isn't the garment.
       ["Jeans & pants Levi's 501", "jeans"], ["Hoodie and joggers set size M", "hoodie"], ["Jacket with pants", "jacket"],
+      // Accessories have a kind too; a garment named beside them wins.
+      ["Trucker hat", "hat"], ["Carhartt knit beanie", "hat"], ["Baseball cap", "hat"], ["Cap sleeve top", "top"],
+      ["Canvas tote bag", "bag"], ["Leather belt", "belt"], ["Knit scarf", "scarf"], ["Denim romper", "jumpsuit"],
+      ["Sweater dress with belt", "dress"], ["Baggy jeans", "jeans"], ["Jorts", "shorts"],
     ]) expect(garmentFamily(name), name).toBe(family);
   });
 });

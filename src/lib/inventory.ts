@@ -157,12 +157,13 @@ export function itemGroup(name: string): string {
   if (fam === "jeans" || fam === "trousers") return "Jeans & pants";
   if (fam === "dress" || fam === "skirt") return "Dresses & skirts";
   if (fam === "shoes") return "Shoes";
+  if (/^(hat|bag|scarf|belt)$/.test(fam)) return OTHER; // a knit beanie isn't a sweater
   if (fam === "jacket" && !/fleece/.test(t)) return "Jackets & coats";
   if (/hoodie|sweatshirt|crewneck(?!.*\b(t-?shirts?|tees?)\b)/.test(t)) return "Hoodies & crewnecks";
   if (/quarter zip|sweater|cardigan|knit|fleece|\bvests?\b/.test(t)) return "Sweaters & fleece";
   if (/shorts/.test(t)) return "Shorts";
   if (/jean|pants|trousers|joggers|cargos?$/.test(t)) return "Jeans & pants";
-  if (/polo|shirt|\btees?\b|\btank|\btops?\b|long sleeve|jersey/.test(t)) return "Shirts & tees";
+  if (/polo|shirt|\btees?\b|\btank|\btops?\b|long sleeve|jersey|\bflannels?\b/.test(t)) return "Shirts & tees";
   return OTHER;
 }
 
