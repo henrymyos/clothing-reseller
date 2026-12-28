@@ -65,6 +65,13 @@ describe("brand matching", () => {
     expect(brandMatches("Abercrombie & Fitch", "abercrombie and fitch")).toBe(true);
     expect(brandMatches("Nike", "Adidas")).toBe(false);
     expect(brandMatches("Nike", "")).toBe(false);
+    expect(brandMatches("Vintage Levi's", "levis")).toBe(true);
+    expect(brandMatches("Ralph Lauren", "Polo Ralph Lauren")).toBe(true);
+    expect(brandMatches("L.L. Bean", "LL Bean")).toBe(true);
+    expect(brandMatches("H&M", "h and m")).toBe(true);
+    expect(brandMatches("Gap", "babyGap")).toBe(true);
+    expect(brandMatches("Vans", "Evans")).toBe(false);
+    expect(brandMatches("Big Apple", "Gap")).toBe(false);
   });
   it("only real brands require a match", () => {
     expect(needsBrandMatch({ brand: "Carhartt", brandTier: "mainstream" })).toBe(true);

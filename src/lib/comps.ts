@@ -119,11 +119,12 @@ export function normBrand(s: string): string {
   return (s || "").toLowerCase().replace(/&/g, "and").replace(/[^a-z0-9]/g, "");
 }
 
-// Same brand if one normalised name contains the other ("carhartt" vs "carharttwip").
+// Same brand if one name holds the other from the start of a word ("Carhartt" and "Carhartt WIP",
+// "Levis" and "Vintage Levi's"). Vans isn't Evans, and Gap isn't Big Apple.
 export function brandMatches(target: string, listing: string): boolean {
-  const a = normBrand(target), b = normBrand(listing);
-  if (!a || !b) return false;
-  return a.includes(b) || b.includes(a);
+  const [short, long] = [target, listing].sort((x, y) => normBrand(x).length - normBrand(y).length);
+  const name = normBrand(short);
+  return !!name && normWords(long.replace(/([a-z])([A-Z])/g, "$1 $2").replace(/&/g, " and ").replace(/['’‘]/g, "")).some((_, i, words) => words.slice(i).join("").startsWith(name));
 }
 
 // The whole brand name as words anywhere in a title ("Vintage Carhartt hoodie"); whole
