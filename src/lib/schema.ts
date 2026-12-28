@@ -120,8 +120,8 @@ const wordKey = (w: unknown) => String(w).trim().toLowerCase().replace("gray", "
 
 /**
  * generateObject repair hook: one word outside a fixed list, or a list that is too long,
- * would throw away a whole good answer. Respell the words, drop the ones that aren't in the
- * list, trim, and let validation run again. Returns null (no repair) otherwise.
+ * would throw away a whole good answer. Respell the words, drop repeats and the ones
+ * that aren't in the list, trim, and let validation run again. Returns null (no repair) otherwise.
  */
 export async function trimAnalysisArrays({ text }: { text: string }): Promise<string | null> {
   let data: unknown;
@@ -138,7 +138,7 @@ export async function trimAnalysisArrays({ text }: { text: string }): Promise<st
     if (!Array.isArray(v)) continue;
     const words = ANALYSIS_ARRAY_WORDS[key as keyof Analysis];
     const known = words ? v.flatMap((w) => words.find((x) => wordKey(x) === wordKey(w)) ?? []) : v;
-    obj[key] = known.slice(0, max);
+    obj[key] = [...new Set(known)].slice(0, max); // "Gray" and "Grey" are one colour
   }
   const after = JSON.stringify(obj);
   return after === before ? null : after;
