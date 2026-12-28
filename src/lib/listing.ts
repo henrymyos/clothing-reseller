@@ -20,13 +20,16 @@ const photoMark = (p: string) => `${p.length}:${p.slice(-32)}`;
 
 /** What the photos say about the item: facts she can correct, unlike the wording, tags and price. */
 function factsFrom(r: AnalyzeResponse) {
-  const brand = r.brand && !/unbranded|unknown/i.test(r.brand) ? `${r.brand} ` : "";
   return {
     brand: r.brand, size: r.size, condition: r.condition, material: r.material, flaws: r.visibleFlaws,
     department: r.department, category: r.category, subcategory: r.subcategory, colors: r.colors,
     age: r.age, source: r.source, weightOz: String(Math.round(r.estimatedWeightOz)),
-    sheetName: `${brand}${r.colors[0]?.toLowerCase() ?? ""} ${r.itemType.toLowerCase()}`.replace(/\s+/g, " ").trim(),
   };
+}
+
+function sheetNameFrom(itemType: string, { brand, colors }: Pick<Draft, "brand" | "colors">) {
+  const label = brand && !/unbranded|unknown/i.test(brand) ? brand : "";
+  return `${label} ${colors[0]?.toLowerCase() ?? ""} ${itemType.toLowerCase()}`.replace(/\s+/g, " ").trim();
 }
 
 /**
@@ -41,14 +44,18 @@ export function draftFrom(r: AnalyzeResponse, photos: string[], prev: Analyzed |
   const same = prev?.draft.photoMarks.some((m) => photoMarks.includes(m)) ? prev.draft : null;
   const measured = same && Object.values(same.measurements).some((v) => v.trim()) ? same : null;
   const read = same && prev ? factsFrom(prev.result) : null;
-  const corrected = same && read
-    ? Object.fromEntries((Object.keys(read) as (keyof typeof read)[]).filter((k) => JSON.stringify(same[k]) !== JSON.stringify(read[k])).map((k) => [k, same[k]]))
-    : {};
-  const facts = { ...factsFrom(r), ...corrected };
+  const edited = (k: keyof ReturnType<typeof factsFrom>) => !!same && !!read && JSON.stringify(same[k]) !== JSON.stringify(read[k]);
+  const facts = factsFrom(r);
+  // A subcategory only makes sense under its own category, so correcting one keeps both.
+  const kept = (Object.keys(facts) as (keyof typeof facts)[]).filter((k) => edited(k) || (/category/.test(k) && (edited("category") || edited("subcategory"))));
+  if (same) Object.assign(facts, Object.fromEntries(kept.map((k) => [k, same[k]])));
+  // A name we made, from the last reading or from her corrections to it, isn't one she typed.
+  const named = same && prev && ![prev.result, same].some((f) => sheetNameFrom(prev.result.itemType, f) === same.sheetName);
   const manual = same?.manual ?? [];
   const price = manual.length ? repriceWithManual({ ...r, condition: facts.condition }, manual).suggested : r.suggestedPrice;
   return {
-    ...facts, headline: r.headline, sku: same?.sku ?? newSku(), hashtags: r.hashtags, styles: r.styles, price: String(price),
+    ...facts, sheetName: named ? same.sheetName : sheetNameFrom(r.itemType, facts),
+    headline: r.headline, sku: same?.sku ?? newSku(), hashtags: r.hashtags, styles: r.styles, price: String(price),
     measurementKind: measured?.measurementKind ?? r.measurementKind, measurements: measured?.measurements ?? {},
     cost: same?.cost ?? "", boosted: same?.boosted ?? true, // she boosts most listings
     sellerPaysShipping: same?.sellerPaysShipping ?? false, shippingCost: same?.shippingCost ?? "",
