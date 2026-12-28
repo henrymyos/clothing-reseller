@@ -27,6 +27,21 @@ describe("draftFrom", () => {
     expect(draftFrom(tagRead, [front, tag], { result, draft }, () => "42"))
       .toMatchObject({ brand: "Old Navy", condition: "Used - Good", flaws: ["small stain"], size: "L", material: "wool" });
   });
+  it("names the sheet row from the facts she corrected, unless she named it herself", () => {
+    const draft = { ...first, brand: "Old Navy", colors: ["Navy"] };
+    const again = draftFrom(result, [front], { result, draft }, () => "42");
+    expect(again.sheetName).toBe("Old Navy navy hoodie");
+    const sweater = { ...result, itemType: "Sweater" } as unknown as AnalyzeResponse;
+    expect(draftFrom(sweater, [front], { result, draft: again }, () => "42").sheetName).toBe("Old Navy navy sweater");
+    expect(draftFrom(sweater, [front], { result, draft: { ...draft, sheetName: "blue one" } }, () => "42").sheetName).toBe("blue one");
+  });
+  it("keeps the category and subcategory together when she corrected either", () => {
+    const jacket = { ...result, department: "Men", category: "Coats & jackets", subcategory: "Jackets" } as unknown as AnalyzeResponse;
+    const again = (fix: object) => draftFrom(jacket, [front], { result, draft: { ...first, ...fix } }, () => "42");
+    expect(again({ subcategory: "Jumpers" })).toMatchObject({ department: "Men", category: "Tops", subcategory: "Jumpers" });
+    expect(again({ category: "Dresses" })).toMatchObject({ category: "Dresses", subcategory: "Hoodies" });
+    expect(again({ department: "Kids" })).toMatchObject({ department: "Kids", category: "Coats & jackets", subcategory: "Jackets" });
+  });
   it("prices from the Depop prices she looked up, and keeps them", () => {
     const r = { ...result, mySales: null, comps: null, modelPrice: { suggested: 10, low: 8, high: 12 } } as unknown as AnalyzeResponse;
     expect(draftFrom(r, [front], { result, draft: { ...first, manual: [30, 30] } }, () => "42")).toMatchObject({ manual: [30, 30], price: "21" });
