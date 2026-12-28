@@ -106,7 +106,13 @@ describe("direct Gemini structured output", () => {
     fakeNetwork(() => geminiReply({ ...ANALYSIS, colors: ["Gray"], styles: ["skater", "Surfer", "Indie"], keywords: ["Thermal", "waffle", ...ANALYSIS.keywords] }));
     const { object } = await analyze();
     expect(calls).toHaveLength(1);
-    expect(object).toMatchObject({ colors: ["Grey"], styles: ["Skater", "Indie"], keywords: ["thermal", ...ANALYSIS.keywords] });
+    expect(object).toMatchObject({ colors: ["Grey"], styles: ["Skater", "Indie"], keywords: ANALYSIS.keywords });
+  });
+
+  it("counts a word written two ways once, so the repeat doesn't take a real one's place", async () => {
+    fakeNetwork(() => geminiReply({ ...ANALYSIS, colors: ["Gray", "Grey", "White"], styles: ["Indie", "indie", "Skater", "Grunge"], keywords: ["Thermal", ...ANALYSIS.keywords] }));
+    const { object } = await analyze();
+    expect(object).toMatchObject({ colors: ["Grey", "White"], styles: ["Indie", "Skater", "Grunge"], keywords: ANALYSIS.keywords });
   });
 
   it("asks another model when no colour in the answer is one of Depop's", async () => {
