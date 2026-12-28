@@ -11,18 +11,28 @@ const front = "data:image/jpeg;base64,FRONT", tag = "data:image/jpeg;base64,TAG"
 
 describe("draftFrom", () => {
   const first = draftFrom(result, [front], null, () => "41");
-  const edited = { ...first, measurements: { pit: "22" }, cost: "4", boosted: false, headline: "edited", manual: [30] };
+  const edited = { ...first, measurements: { pit: "22" }, cost: "4", boosted: false, headline: "edited", price: "99" };
 
   it("starts a new item from the analysis", () => {
     expect(first).toMatchObject({ sku: "41", price: "24", weightOz: "16", measurements: {}, cost: "", boosted: true, sheetName: "Gap grey hoodie" });
   });
   it("keeps the SKU, measurements and cost when the same item is analyzed again with one more photo", () => {
-    const again = draftFrom({ ...result, measurementKind: "bottoms" } as unknown as AnalyzeResponse, [front, tag], edited, () => "42");
+    const again = draftFrom({ ...result, measurementKind: "bottoms" } as unknown as AnalyzeResponse, [front, tag], { result, draft: edited }, () => "42");
     expect(again).toMatchObject({ sku: "41", measurements: { pit: "22" }, measurementKind: "top", cost: "4", boosted: false });
-    expect(again).toMatchObject({ headline: "Gap gray hoodie", price: "24", manual: [] }); // what the AI writes is fresh
+    expect(again).toMatchObject({ headline: "Gap gray hoodie", price: "24" }); // what the AI writes is fresh
+  });
+  it("keeps the facts she corrected and takes the new reading for the rest", () => {
+    const draft = { ...first, brand: "Old Navy", condition: "Used - Good" as const, flaws: ["small stain"] };
+    const tagRead = { ...result, brand: "GAP Inc", size: "L", material: "wool", visibleFlaws: [] } as unknown as AnalyzeResponse;
+    expect(draftFrom(tagRead, [front, tag], { result, draft }, () => "42"))
+      .toMatchObject({ brand: "Old Navy", condition: "Used - Good", flaws: ["small stain"], size: "L", material: "wool" });
+  });
+  it("prices from the Depop prices she looked up, and keeps them", () => {
+    const r = { ...result, mySales: null, comps: null, modelPrice: { suggested: 10, low: 8, high: 12 } } as unknown as AnalyzeResponse;
+    expect(draftFrom(r, [front], { result, draft: { ...first, manual: [30, 30] } }, () => "42")).toMatchObject({ manual: [30, 30], price: "21" });
   });
   it("never carries one item's measurements into another", () => {
-    expect(draftFrom(result, [other], edited, () => "42")).toMatchObject({ sku: "42", measurements: {}, cost: "" });
+    expect(draftFrom(result, [other], { result, draft: { ...edited, brand: "Old Navy", manual: [30, 30] } }, () => "42")).toMatchObject({ sku: "42", measurements: {}, cost: "", brand: "Gap", manual: [] });
   });
 });
 
