@@ -130,7 +130,7 @@ export default function Home() {
       }
       if (!res.ok) throw new Error(data.error || "Analysis failed");
       // Two items analyzed before their rows are copied must not share a number.
-      return { result: data, draft: draftFrom(data, photos, draft, () => nextSku(inventory, readCopiedSku(), ...readRecent().map((r) => r.draft.sku))) };
+      return { result: data, draft: draftFrom(data, photos, result && draft ? { result, draft } : null, () => nextSku(inventory, readCopiedSku(), ...readRecent().map((r) => r.draft.sku))) };
     }));
   }
 

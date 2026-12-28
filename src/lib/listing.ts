@@ -18,27 +18,41 @@ export type Draft = {
 
 const photoMark = (p: string) => `${p.length}:${p.slice(-32)}`;
 
-/**
- * The editable fields for a fresh analysis. Analyzing again with at least one of the
- * same photos is the same item: it keeps its SKU and what only she knows
- * (measurements, cost, shipping). All-new photos are a new item and keep nothing,
- * so one item's measurements never land in another's description.
- */
-export function draftFrom(r: AnalyzeResponse, photos: string[], prev: Draft | null, newSku: () => string): Draft {
-  const photoMarks = photos.map(photoMark);
-  const same = prev?.photoMarks.some((m) => photoMarks.includes(m)) ? prev : null;
-  const measured = same && Object.values(same.measurements).some((v) => v.trim()) ? same : null;
+/** What the photos say about the item: facts she can correct, unlike the wording, tags and price. */
+function factsFrom(r: AnalyzeResponse) {
   const brand = r.brand && !/unbranded|unknown/i.test(r.brand) ? `${r.brand} ` : "";
   return {
-    headline: r.headline, sku: same?.sku ?? newSku(), brand: r.brand, size: r.size, condition: r.condition, material: r.material,
-    flaws: r.visibleFlaws, hashtags: r.hashtags,
-    measurementKind: measured?.measurementKind ?? r.measurementKind, measurements: measured?.measurements ?? {},
-    department: r.department, category: r.category, subcategory: r.subcategory, colors: r.colors, styles: r.styles,
-    age: r.age, source: r.source, price: String(r.suggestedPrice), weightOz: String(Math.round(r.estimatedWeightOz)),
+    brand: r.brand, size: r.size, condition: r.condition, material: r.material, flaws: r.visibleFlaws,
+    department: r.department, category: r.category, subcategory: r.subcategory, colors: r.colors,
+    age: r.age, source: r.source, weightOz: String(Math.round(r.estimatedWeightOz)),
     sheetName: `${brand}${r.colors[0]?.toLowerCase() ?? ""} ${r.itemType.toLowerCase()}`.replace(/\s+/g, " ").trim(),
+  };
+}
+
+/**
+ * The editable fields for a fresh analysis. Analyzing again with at least one of the
+ * same photos is the same item: it keeps its SKU, what only she knows (measurements,
+ * cost, shipping, Depop prices she looked up) and every fact she corrected. All-new
+ * photos are a new item and keep nothing, so one item's measurements never land in
+ * another's description.
+ */
+export function draftFrom(r: AnalyzeResponse, photos: string[], prev: Analyzed | null, newSku: () => string): Draft {
+  const photoMarks = photos.map(photoMark);
+  const same = prev?.draft.photoMarks.some((m) => photoMarks.includes(m)) ? prev.draft : null;
+  const measured = same && Object.values(same.measurements).some((v) => v.trim()) ? same : null;
+  const read = same && prev ? factsFrom(prev.result) : null;
+  const corrected = same && read
+    ? Object.fromEntries((Object.keys(read) as (keyof typeof read)[]).filter((k) => JSON.stringify(same[k]) !== JSON.stringify(read[k])).map((k) => [k, same[k]]))
+    : {};
+  const facts = { ...factsFrom(r), ...corrected };
+  const manual = same?.manual ?? [];
+  const price = manual.length ? repriceWithManual({ ...r, condition: facts.condition }, manual).suggested : r.suggestedPrice;
+  return {
+    ...facts, headline: r.headline, sku: same?.sku ?? newSku(), hashtags: r.hashtags, styles: r.styles, price: String(price),
+    measurementKind: measured?.measurementKind ?? r.measurementKind, measurements: measured?.measurements ?? {},
     cost: same?.cost ?? "", boosted: same?.boosted ?? true, // she boosts most listings
     sellerPaysShipping: same?.sellerPaysShipping ?? false, shippingCost: same?.shippingCost ?? "",
-    manual: [], photoMarks,
+    manual, photoMarks,
   };
 }
 
