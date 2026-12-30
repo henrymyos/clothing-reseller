@@ -466,7 +466,11 @@ function StaleCard({ r, staleDays }: { r: Report; staleDays: number }) {
 }
 
 // A table on wider screens; on a phone each row becomes a small block so no column is hidden.
-function Table({ head, rows }: { head: string[]; rows: (string | number)[][] }) {
+// Months and trips keep coming, so only the first few show until she asks for the rest.
+const FIRST_ROWS = 6;
+function Table({ head, rows: allRows }: { head: string[]; rows: (string | number)[][] }) {
+  const [all, setAll] = useState(false);
+  const rows = all ? allRows : allRows.slice(0, FIRST_ROWS);
   return (
     <>
     <ul className="mt-3 divide-y divide-line sm:hidden">
@@ -489,6 +493,7 @@ function Table({ head, rows }: { head: string[]; rows: (string | number)[][] }) 
         </tbody>
       </table>
     </div>
+    {allRows.length > FIRST_ROWS && <button type="button" aria-expanded={all} onClick={() => setAll((a) => !a)} className="mt-2 min-h-11 w-full rounded-lg border border-line py-2 text-sm font-medium text-ink-soft hover:bg-blush">{all ? "Show fewer" : `See all ${allRows.length}`}</button>}
     </>
   );
 }
@@ -510,7 +515,7 @@ function Months({ r }: { r: Report }) {
     <Card>
       <Label>By month</Label>
       <Table head={["Month", "Sold", "Sales", "Profit", "Spent on stock"]}
-        rows={r.months.map((m) => [monthName(m.month), m.sold, usd(m.sales, 0), usd(m.profit, 0), usd(m.spent, 0)])} />
+        rows={[...r.months].reverse().map((m) => [monthName(m.month), m.sold, usd(m.sales, 0), usd(m.profit, 0), usd(m.spent, 0)])} />
     </Card>
   );
 }
@@ -550,7 +555,7 @@ function ItemLine({ i, right }: { i: ItemCalc; right: React.ReactNode }) {
       <div className="min-w-0">
         <p className="truncate">{i.name}</p>
         <p className="text-xs text-muted">
-          {[i.sku, `paid ${usd(i.cost)}`, i.sold ? `sold ${usd(i.soldPrice)}${i.daysToSell != null ? ` in ${i.daysToSell}d` : ""}` : i.listPrice != null ? `listed ${usd(i.listPrice)}${i.ageDays != null ? ` · ${i.ageDays}d ago` : ""}` : "not listed"]
+          {[i.sku, `paid ${usd(i.cost)}`, i.sold ? `sold ${usd(i.soldPrice)}${i.daysToSell != null ? ` in ${i.daysToSell}d` : ""}` : i.listPrice != null ? `listed ${usd(i.listPrice)}${i.ageDays != null ? ` · ${i.ageDays}d ago` : ""}` : "not listed", i.breakEven != null && `break-even ${usd(i.breakEven)}`]
             .filter(Boolean).join(" · ")}
         </p>
       </div>
