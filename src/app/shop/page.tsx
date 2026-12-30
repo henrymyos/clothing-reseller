@@ -198,7 +198,10 @@ function Recs({ recs }: { recs: Rec[] }) {
 
 function DepopOrders({ sales }: { sales: Sale[] }) {
   const [limit, setLimit] = useState(15);
+  const [q, setQ] = useState("");
   const sorted = useMemo(() => [...sales].sort((a, b) => b.date.localeCompare(a.date)), [sales]);
+  const found = useMemo(() => sorted.filter((x) => matchesSearch({ sku: x.brand, name: x.title }, q)), [sorted, q]);
+  const foundPrices = found.map((x) => x.price).sort((a, b) => a - b);
   const prices = sales.map((x) => x.price).sort((a, b) => a - b);
   const mid = prices.length ? median(prices) : 0;
   const total = prices.reduce((a, b) => a + b, 0);
@@ -233,8 +236,14 @@ function DepopOrders({ sales }: { sales: Sale[] }) {
       </div>
       <Card>
         <Label>Recent orders</Label>
+        <input aria-label="Search orders by title or brand" value={q} onChange={(e) => setQ(e.target.value)} placeholder="What did it sell for? Try “nike hoodie”" className={`${input} mt-3`} />
+        <p role="status" className="text-sm text-ink-soft not-empty:mt-2">
+          {q.trim() && (found.length
+            ? `${found.length} sold · typical price ${usd(median(foundPrices), 0)}${found.length > 1 ? ` · from ${usd(foundPrices[0], 0)} to ${usd(foundPrices.at(-1), 0)}` : ""}`
+            : "Nothing matches.")}
+        </p>
         <ul className="mt-2 divide-y divide-line">
-          {sorted.slice(0, limit).map((x, i) => (
+          {found.slice(0, limit).map((x, i) => (
             <li key={i} className="flex items-center justify-between gap-3 py-1.5 text-sm">
               <div className="min-w-0">
                 <p className="truncate">{x.title}</p>
@@ -244,7 +253,7 @@ function DepopOrders({ sales }: { sales: Sale[] }) {
             </li>
           ))}
         </ul>
-        {sorted.length > limit && <button onClick={() => setLimit((n) => n + 50)} className="mt-2 w-full rounded-lg border border-line py-2 text-sm font-medium text-ink-soft hover:bg-blush">Show more ({sorted.length - limit} left)</button>}
+        {found.length > limit && <button onClick={() => setLimit((n) => n + 50)} className="mt-2 w-full rounded-lg border border-line py-2 text-sm font-medium text-ink-soft hover:bg-blush">Show more ({found.length - limit} left)</button>}
       </Card>
     </>
   );
