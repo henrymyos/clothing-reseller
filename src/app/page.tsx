@@ -139,10 +139,13 @@ export default function Home() {
   const [last, setLast] = useState<{ photos: string[]; notes: string; done: Analyzed } | null>(null);
   function bringBack() {
     if (!last) return;
-    setPhotos(last.photos); setNotes(last.notes); setResult(last.done.result); setDraft(last.done.draft); setStatus("done"); setError(null);
+    // A re-analysis kept the photos and notes, so ones she added since stay.
+    if (!result) { setPhotos(last.photos); setNotes(last.notes); }
+    setResult(last.done.result); setDraft(last.done.draft); setStatus("done"); setError(null);
     setRunId((n) => n + 1);
   }
   function reopen(r: RecentListing) {
+    setLast(null); // or the re-analysis undo would offer the listing before this one
     setNotes(r.notes); setResult(r.result); setDraft(r.draft); setRunId((n) => n + 1); setStatus("done"); setError(null);
   }
   function startOver() {
