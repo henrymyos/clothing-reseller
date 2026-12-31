@@ -15,6 +15,7 @@ describe("model notice", () => {
   it("says when a backup wrote the listing", () => {
     vi.stubEnv("GOOGLE_GENERATIVE_AI_API_KEY", "");
     expect(modelNotice([FALLBACK_MODELS[1], FALLBACK_MODELS[0]])).toMatch(/backup \(GPT-5 nano\) wrote this listing/);
+    expect(modelNotice([FALLBACK_MODELS[2]])).toMatch(/backup \(Mistral 5 Nano\) wrote this listing/);
   });
   it("with the Google key, direct Gemini is usual and the gateway is the backup", () => {
     vi.stubEnv("GOOGLE_GENERATIVE_AI_API_KEY", "test-key-not-real");

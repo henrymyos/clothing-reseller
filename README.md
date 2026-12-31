@@ -72,7 +72,7 @@ stock, and the data imports. `/inventory` redirects to `/shop`.
    then Gemini 3.8 Flash, called on Google's Gemini API with a free Google AI Studio key
    (`@ai-sdk/google`). Both are vision models on Google's free tier.
 2. **The Vercel AI Gateway** (uses the gateway's credit): Claude Haiku, then the gateway's
-   free-tier fallbacks Gemini 2.5 Flash Lite → GPT-5 nano → Gemini 3.1 Flash Lite.
+   free-tier fallbacks Gemini 2.5 Flash Lite → GPT-5 nano → Mistral 5 Nano.
 
 Without the Google key the app runs exactly as before (gateway only). With it, the gateway is
 the backup. Refused models are remembered for 15 minutes (a used-up Google daily quota counts

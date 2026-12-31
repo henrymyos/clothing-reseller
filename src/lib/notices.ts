@@ -12,7 +12,7 @@ const NAMES: Record<string, string> = {
   "anthropic/claude-haiku-4-5": "Claude Haiku",
   "google/gemini-2.5-flash-lite": "Gemini Flash Lite via Vercel",
   "openai/gpt-5-nano": "GPT-5 nano",
-  "google/gemini-3.1-flash-lite": "Gemini 3.1 Flash Lite",
+  "mistral/mistral-5-nano": "Mistral 5 Nano",
 };
 export const modelName = (id: string) => NAMES[id] ?? id;
 
