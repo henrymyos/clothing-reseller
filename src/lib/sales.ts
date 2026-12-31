@@ -117,7 +117,8 @@ export function mapColumns(header: string[]): ColumnMap | null {
   };
 }
 
-export function importSalesCsv(text: string): { sales: Sale[]; skipped: number } | { error: string } {
+// today: "YYYY-MM-DD", for dates typed without a year.
+export function importSalesCsv(text: string, today = new Date().toLocaleDateString("en-CA")): { sales: Sale[]; skipped: number } | { error: string } {
   const rows = parseCsv(text);
   if (rows.length < 2) return { error: "That file has no rows." };
   // The header is the first row we can map (some exports put a title line above it).
@@ -135,7 +136,7 @@ export function importSalesCsv(text: string): { sales: Sale[]; skipped: number }
     const title = get(r, c.title).replace(/\s+/g, " ").slice(0, 200);
     const price = parsePrice(get(r, c.price));
     if (!title || price == null) { skipped++; continue; }
-    sales.push({ title, price, brand: get(r, c.brand).slice(0, 60), category: get(r, c.category).slice(0, 60), size: get(r, c.size).slice(0, 20), date: parseDate(get(r, c.date)) });
+    sales.push({ title, price, brand: get(r, c.brand).slice(0, 60), category: get(r, c.category).slice(0, 60), size: get(r, c.size).slice(0, 20), date: parseDate(get(r, c.date)) || parseBareDate(get(r, c.date), today) });
   }
   if (!sales.length) return { error: "No sold items with a price were found in that file." };
   // Oldest first, so an export that lists the newest first doesn't lose its newest sales to the limit.

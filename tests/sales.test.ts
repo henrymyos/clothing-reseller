@@ -50,6 +50,12 @@ describe("importSalesCsv", () => {
     expect("sales" in got && got.sales.map((s) => s.date)).toEqual(iso);
     expect(cleanSales(dates.map((date) => ({ title: "Tee", price: 10, date }))).map((s) => s.date)).toEqual(iso);
   });
+  it("reads dates without a year, so the file doesn't replace every sale before it", () => {
+    const r = importSalesCsv("Date of sale,Description,Item price\n12/27,Tee,10\nJan 3,Hat,12\nlast week,Bag,9", "2027-01-05") as { sales: Sale[] };
+    expect(r.sales.map((s) => s.date)).toEqual(["2026-12-27", "2027-01-03", ""]);
+    const old = { title: "Old coat", brand: "", category: "", size: "", price: 40, date: "2026-05-01" };
+    expect(mergeSales([old], r.sales).kept).toBe(1);
+  });
   it("explains a file it can't use", () => {
     expect(importSalesCsv("Buyer,Address\nJane,1 Main")).toEqual({ error: expect.stringMatching(/description and a price/) });
   });
