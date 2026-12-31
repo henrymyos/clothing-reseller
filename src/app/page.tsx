@@ -106,6 +106,7 @@ export default function Home() {
 
   function analyze() {
     if (!photos.length) return;
+    setLast(result && draft ? { photos, notes, done: { result, draft } } : null);
     void follow(startAnalysis(async () => {
       // Reading the photos can outlast a phone's auto-lock, and a locked phone drops the request.
       const awake = navigator.wakeLock?.request("screen").catch(() => null);
@@ -134,13 +135,17 @@ export default function Home() {
     }));
   }
 
-  // "New item" sits next to Re-analyze: a slip would lose the photos, her edits and measurements.
+  // "New item" and Re-analyze sit side by side: a slip on either would lose her edits.
   const [last, setLast] = useState<{ photos: string[]; notes: string; done: Analyzed } | null>(null);
   function bringBack() {
     if (!last) return;
-    setPhotos(last.photos); setNotes(last.notes); setResult(last.done.result); setDraft(last.done.draft); setStatus("done"); setError(null);
+    // A re-analysis kept the photos and notes, so ones she added since stay.
+    if (!result) { setPhotos(last.photos); setNotes(last.notes); }
+    setResult(last.done.result); setDraft(last.done.draft); setStatus("done"); setError(null);
+    setRunId((n) => n + 1);
   }
   function reopen(r: RecentListing) {
+    setLast(null); // or the re-analysis undo would offer the listing before this one
     setNotes(r.notes); setResult(r.result); setDraft(r.draft); setRunId((n) => n + 1); setStatus("done"); setError(null);
   }
   function startOver() {
@@ -236,6 +241,11 @@ export default function Home() {
           {last && !result && !photos.length && !notes && !preparing && (
             <p role="status" className="mt-1 text-sm text-muted">
               Ready for the next item. <button type="button" onClick={bringBack} className="min-h-11 font-semibold text-cherry hover:underline">Undo: bring the last one back</button>
+            </p>
+          )}
+          {last && result && last.done.result !== result && status === "done" && (
+            <p role="status" className="mt-1 text-sm text-muted">
+              This replaced your last analysis and edits. <button type="button" onClick={bringBack} className="min-h-11 font-semibold text-cherry hover:underline">Undo</button>
             </p>
           )}
         </Card>
@@ -355,7 +365,7 @@ function Results({ result, draft, setDraft }: { result: AnalyzeResponse; draft: 
           <p className="mt-1 text-xs text-muted">Type 2–5 asking prices from close matches. They count like your own sales.</p>
           <div className="mt-2 flex gap-2">
             <input
-              value={manualText} onChange={(e) => setManualText(e.target.value)} inputMode="decimal" placeholder="24, 30, 28"
+              value={manualText} onChange={(e) => setManualText(e.target.value)} placeholder="24, 30, 28" /* no inputMode: the iPhone number pad has no comma or space */
               className={input} aria-label="Depop prices you found" aria-invalid={!!parsedManual.error}
               aria-describedby={parsedManual.error ? "manual-comps-error" : undefined}
             />
