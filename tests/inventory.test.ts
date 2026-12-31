@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import {
   analyzeInventory, breakEvenPrice, cleanInventory, importInventory, inventoryToSales, itemGroup,
-  mapInventoryColumns, matchesSearch, nextSku, reportCsv, sheetRow, type InvItem,
+  mapInventoryColumns, matchesSearch, nextSku, reportCsv, sheetRow, yearSalesCsv, type InvItem,
 } from "@/lib/inventory";
 import { MAX_SALES, importSalesCsv, matchMySales, parseDate } from "@/lib/sales";
 import { DEFAULT_FEES, profit } from "@/lib/depop";
@@ -231,6 +231,20 @@ describe("profit report", () => {
     expect(again.totals).toEqual(r.totals); // an estimated payout stays an estimate
     expect(again.hauls).toEqual(r.hauls);
     expect(again.stale).toEqual(r.stale);
+  });
+  it("saves one year's sales with a total that matches the By year table", () => {
+    const sale = (name: string, soldDate: string, revenue: number | null): InvItem =>
+      ({ sku: "", name, cost: 2.5, purchased: "", listed: "", listPrice: null, sold: true, soldDate, soldPrice: 20, revenue });
+    const all = analyzeInventory([sale('Tee, "red"', "2026-12-30", 16.3), sale("Cap", "2026-01-02", 17), sale("Old", "2025-12-31", 17), sale("When?", "", 17), sale("Guess", "2025-06-01", null)], "2026-12-31");
+    const csv = yearSalesCsv(all, "2026");
+    expect(csv).toBe("Date sold,SKU,Item,Sold for,Depop fees,Fees estimated,Bought for,Profit\n"
+      + "2026-01-02,,Cap,20.00,3.00,no,2.50,14.50\n"
+      + '2026-12-30,,"Tee, ""red""",20.00,3.70,no,2.50,13.80\n'
+      + "Total,,2 sold,40.00,6.70,,5.00,28.30\n");
+    expect(yearSalesCsv(all, "2025")).toMatch(/2025-06-01,,Guess,20\.00,[\d.]+,yes,/);
+    // Loaded by mistake, it must never replace her stock or her Depop orders.
+    expect(importInventory(csv)).toHaveProperty("error");
+    expect(importSalesCsv(csv)).toHaveProperty("error");
   });
   it("loads an item ticked sold with no price back as sold, not as stock to mark down", () => {
     const got = importInventory("Sold?,Name,Cost,Listing date,Listing price,Selling price\nTRUE,Black tee,2,7/20/2026,20,\nFALSE,Red tee,2,7/20/2026,20,\n");

@@ -422,12 +422,13 @@ export function matchesSearch(item: Pick<InvItem, "sku" | "name">, query: string
   return plain(query).split(/\s+/).every((w) => hay.includes(w));
 }
 
+const csvText = (rows: (string | number | null)[][]) => rows.map((row) => row.map((v) => {
+  const s = v == null ? "" : String(v);
+  return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+}).join(",")).join("\n") + "\n";
+
 // Everything computed, as a CSV to keep or paste back into the sheet.
 export function reportCsv(r: Report): string {
-  const q = (v: string | number | null) => {
-    const s = v == null ? "" : String(v);
-    return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
-  };
   const head = ["SKU", "Name", "Group", "Sold", "Cost", "Purchased", "Listed", "List price", "Sold date", "Sold price", "Payout", "Payout estimated", "Profit", "ROI %", "Days to sell", "Offer discount", "Boosted", "Days listed (unsold)", "Profit at list price", "Break-even price"];
   const rows = r.items.map((i) => [
     // Ticked sold without a price still says "yes", or the backup loads back as stock to mark down.
@@ -435,5 +436,18 @@ export function reportCsv(r: Report): string {
     i.sold ? (i.payoutEstimated ? "yes" : "no") : "", i.profit, i.roi != null ? Math.round(i.roi * 100) : null, i.daysToSell, i.offerOff,
     i.boosted == null ? "" : i.boosted ? "yes" : "no", i.ageDays, i.projected, i.breakEven,
   ]);
-  return [head, ...rows].map((row) => row.map(q).join(",")).join("\n") + "\n";
+  return csvText([head, ...rows]);
+}
+
+// One year's sales, item by item with a total: the rows behind the By year table, for taxes.
+// No column is called cost or price, so loading it by mistake is refused, not taken for her stock.
+export function yearSalesCsv(r: Report, year: string): string {
+  const y = r.years.find((x) => x.year === year);
+  const rows = r.items.filter((i) => i.sold && i.soldDate.slice(0, 4) === year).sort((a, b) => a.soldDate.localeCompare(b.soldDate))
+    .map((i) => [i.soldDate, i.sku, i.name, i.soldPrice!.toFixed(2), (i.soldPrice! - i.payout!).toFixed(2), i.payoutEstimated ? "yes" : "no", i.cost.toFixed(2), i.profit!.toFixed(2)]);
+  return csvText([
+    ["Date sold", "SKU", "Item", "Sold for", "Depop fees", "Fees estimated", "Bought for", "Profit"],
+    ...rows,
+    ...(y ? [["Total", "", `${y.sold} sold`, y.sales.toFixed(2), y.fees.toFixed(2), "", y.cost.toFixed(2), y.profit.toFixed(2)]] : []),
+  ]);
 }
