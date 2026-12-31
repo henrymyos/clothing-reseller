@@ -126,6 +126,17 @@ let running: Promise<Analyzed> | null = null;
 export type Analyzed = { result: AnalyzeResponse; draft: Draft };
 export const runningAnalysis = () => running;
 
+/** The listing the page showed before, for Undo. After a re-analysis it is the same item. */
+export type Kept = { photos: string[]; notes: string; done: Analyzed; sameItem: boolean };
+
+/** Undo swaps: what it replaces is kept in turn, so edits made since are one more tap away, not gone. */
+export function swapKept(kept: Kept, now: { photos: string[]; notes: string; done: Analyzed | null }): { show: Kept; kept: Kept | null } {
+  return {
+    show: kept.sameItem ? { ...kept, photos: now.photos, notes: now.notes } : kept, // photos she added since stay
+    kept: now.done && { ...now, done: now.done, sameItem: kept.sameItem },
+  };
+}
+
 /** Runs an analysis and saves its listing even if the page that started it is gone. */
 export function startAnalysis(work: () => Promise<Analyzed>): Promise<Analyzed> {
   running = work().then((done) => {
