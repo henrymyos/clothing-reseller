@@ -104,6 +104,7 @@ export default function Home() {
 
   function analyze() {
     if (!photos.length) return;
+    setLast(result && draft ? { photos, notes, done: { result, draft } } : null);
     void follow(startAnalysis(async () => {
       const res = await fetch("/api/analyze", {
         method: "POST",
@@ -122,11 +123,12 @@ export default function Home() {
     }));
   }
 
-  // "New item" sits next to Re-analyze: a slip would lose the photos, her edits and measurements.
+  // "New item" and Re-analyze sit side by side: a slip on either would lose her edits.
   const [last, setLast] = useState<{ photos: string[]; notes: string; done: Analyzed } | null>(null);
   function bringBack() {
     if (!last) return;
     setPhotos(last.photos); setNotes(last.notes); setResult(last.done.result); setDraft(last.done.draft); setStatus("done"); setError(null);
+    setRunId((n) => n + 1);
   }
   function startOver() {
     if (result && draft) setLast({ photos, notes, done: { result, draft } });
@@ -222,6 +224,11 @@ export default function Home() {
               Ready for the next item. <button type="button" onClick={bringBack} className="min-h-11 font-semibold text-cherry hover:underline">Undo: bring the last one back</button>
             </p>
           )}
+          {last && result && last.done.result !== result && status === "done" && (
+            <p role="status" className="mt-1 text-sm text-muted">
+              This replaced your last analysis and edits. <button type="button" onClick={bringBack} className="min-h-11 font-semibold text-cherry hover:underline">Undo</button>
+            </p>
+          )}
         </Card>
 
         {error && <div role="alert" className="mt-4 rounded-xl border border-cherry/30 bg-blush p-4 text-sm text-cherry-dark">{error}</div>}
@@ -314,7 +321,7 @@ function Results({ result, draft, setDraft }: { result: AnalyzeResponse; draft: 
           <p className="mt-1 text-xs text-muted">Type 2–5 asking prices from close matches. They count like your own sales.</p>
           <div className="mt-2 flex gap-2">
             <input
-              value={manualText} onChange={(e) => setManualText(e.target.value)} inputMode="decimal" placeholder="24, 30, 28"
+              value={manualText} onChange={(e) => setManualText(e.target.value)} placeholder="24, 30, 28" /* no inputMode: the iPhone number pad has no comma or space */
               className={input} aria-label="Depop prices you found" aria-invalid={!!parsedManual.error}
               aria-describedby={parsedManual.error ? "manual-comps-error" : undefined}
             />
