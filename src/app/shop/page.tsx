@@ -477,7 +477,7 @@ function Table({ head, rows: allRows }: { head: string[]; rows: (string | number
       {rows.map((row, i) => (
         <li key={i} className="py-2 text-sm">
           <p className="font-medium">{row[0]}</p>
-          <dl className="mt-1 grid grid-cols-3 gap-x-3 gap-y-1 text-xs">
+          <dl className={`mt-1 grid gap-x-3 gap-y-1 text-xs ${row.length === 5 ? "grid-cols-4" : "grid-cols-3"}`}>
             {row.slice(1).map((c, j) => (
               <div key={j} className="min-w-0"><dt className="truncate text-muted">{head[j + 1]}</dt><dd className="font-semibold tabular-nums">{c}</dd></div>
             ))}
@@ -521,7 +521,8 @@ function Months({ r }: { r: Report }) {
   return (
     <Card>
       <Label>By month</Label>
-      <Table head={["Month", "Sold", "Sales", "Profit", "Spent on stock"]}
+      <p className="mt-1 text-xs text-muted">Spent is what you paid for stock that month, sold or not.</p>
+      <Table head={["Month", "Sold", "Sales", "Profit", "Spent"]}
         rows={[...r.months].reverse().map((m) => [monthName(m.month), m.sold, usd(m.sales, 0), usd(m.profit, 0), usd(m.spent, 0)])} />
     </Card>
   );
