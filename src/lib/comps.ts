@@ -77,30 +77,41 @@ export function parseDepopResult(r: { url: string; title: string; text: string }
 // Garment families — the first keyword found wins, so the type from Depop's
 // structured line (checked first) beats words in the title.
 const FAMILIES: [string, RegExp][] = [
+  // Only the fabric right in front: "sweatshirt with santa hat" is a sweatshirt.
+  ["hat", /\b(knit(ted)?|fleece)( [\w-]+)? (hats?|beanies?)\b/],
+  ["scarf", /\b(knit(ted)?|fleece)( [\w-]+)? (scarf|scarves)\b/],
   ["hoodie", /\b(hoodies?|hoody|sweatshirts?|crew ?necks?|pullover hood)/],
   // Waffle-knit thermals and henleys are long-sleeve tees on Depop, not knitwear.
   ["tee", /\b(thermals?|henleys?|waffle)\b/],
   ["knit", /\b(jumpers?|sweaters?|cardigans?|knit)/],
   ["tee", /\b(t-?shirts?|tees?)\b/],
   ["shirt", /\b(shirts?|blouses?|button[- ]?(up|down))\b/],
-  ["jacket", /\b(jackets?|coats?|gilets?|windbreakers?|parkas?|puffers?|blazers?|bombers?|fleeces?|anoraks?)\b/],
+  ["jacket", /\b(jackets?|coats?|gilets?|windbreakers?|parkas?|puffers?|blazers?|bombers?|fleeces?|anoraks?|shackets?)\b/],
   ["jeans", /\b(jeans|denim pants)\b/],
-  ["shorts", /\bshorts\b/], // before trousers: "cargo shorts size 32"
+  ["shorts", /\b(shorts|jorts|sweatshorts)\b/], // before trousers: "cargo shorts size 32"
   ["trousers", /\b(trousers|pants|sweatpants|joggers?|tracksuits?|chinos|cargos?|dungarees|overalls|leggings)\b/],
   ["dress", /\b(dress|dresses|gown)\b/],
-  ["skirt", /\bskirts?\b/],
+  ["skirt", /\b(skirts?|skorts?)\b/],
+  ["jumpsuit", /\b(jumpsuits?|rompers?|playsuits?)\b/],
   ["top", /\b(tops?|tank|vests?|camis?|crop|bodysuits?|polos?|jerseys?|corsets?)\b/],
-  ["shoes", /\b(trainers|sneakers|boots|shoes|heels|sandals|loafers)\b/],
+  ["shoes", /\b(trainers|sneakers|boots|shoes|heels|sandals|loafers|cleats|clogs)\b/],
+];
+// Only when no garment above is named.
+const ACCESSORIES: typeof FAMILIES = [
+  ["hat", /\b(hats?|caps?(?! sleeve)|beanies?|snapbacks?)\b/],
+  ["bag", /\b(bags?|totes?|purses?|handbags?|backpacks?)\b/],
+  ["scarf", /\b(scarf|scarves)\b/],
+  ["belt", /\bbelts?\b/],
 ];
 // The last garment named wins over the fabric or cut in front of it: "fleece joggers
 // size M" aren't a jacket. Not when another garment follows ("dress shirt"), nor for the
 // second half of a pair ("Jeans & pants", "hoodie and joggers set").
-const LAST_GARMENT = /.*\b(?<!(?:&|\+|\band|\bwith) )(shorts|dress(?:es)?|gown|skirts?|(?<!denim )pants|sweatpants|joggers?|leggings)\b(.*)/;
+const LAST_GARMENT = /.*\b(?<!(?:&|\+|\band|\bwith) )(shorts|dress(?:es)?|gown|skirts?|(?<!denim )pants|sweatpants|joggers?|leggings|jumpsuits?|rompers?)\b(.*)/;
 export function garmentFamily(s: string): string {
   let t = s.toLowerCase();
   const [, garment, rest] = t.match(LAST_GARMENT) ?? [];
   if (garment && !FAMILIES.some(([, rx]) => rx.test(rest))) t = garment;
-  for (const [fam, rx] of FAMILIES) if (rx.test(t)) return fam;
+  for (const [fam, rx] of [...FAMILIES, ...ACCESSORIES]) if (rx.test(t)) return fam;
   return "other";
 }
 
@@ -108,11 +119,12 @@ export function normBrand(s: string): string {
   return (s || "").toLowerCase().replace(/&/g, "and").replace(/[^a-z0-9]/g, "");
 }
 
-// Same brand if one normalised name contains the other ("carhartt" vs "carharttwip").
+// Same brand if one name holds the other from the start of a word ("Carhartt" and "Carhartt WIP",
+// "Levis" and "Vintage Levi's"). Vans isn't Evans, and Gap isn't Big Apple.
 export function brandMatches(target: string, listing: string): boolean {
-  const a = normBrand(target), b = normBrand(listing);
-  if (!a || !b) return false;
-  return a.includes(b) || b.includes(a);
+  const [short, long] = [target, listing].sort((x, y) => normBrand(x).length - normBrand(y).length);
+  const name = normBrand(short);
+  return !!name && normWords(long.replace(/([a-z])([A-Z])/g, "$1 $2").replace(/&/g, " and ").replace(/['’‘]/g, "")).some((_, i, words) => words.slice(i).join("").startsWith(name));
 }
 
 // The whole brand name as words anywhere in a title ("Vintage Carhartt hoodie"); whole

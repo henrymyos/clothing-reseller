@@ -46,18 +46,37 @@ export function parsePrice(v: string): number | null {
   return Number.isFinite(n) && n > 0 ? Math.round(n * 100) / 100 : null;
 }
 
-// "7/18/2026", "2026-07-18", "7/18/26" → "2026-07-18". A date that doesn't exist
+const MONTHS = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
+
+// "7/18/2026", "2026-07-18", "7/18/26", "7-18-2026", "Jul 18, 2026", "Sat, 18 July 2026" → "2026-07-18"
+// (a sheet is exported the way its dates are displayed). A date that doesn't exist
 // ("18/7/2026", "2/30/2026") reads as blank: one NaN would spoil every average.
 export function parseDate(v: string): string {
   const s = (v || "").trim();
   let m = s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
   if (m) return realDate(m[1], m[2], m[3]);
-  m = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{2,4})(?!\d)/);
+  m = s.match(/^(\d{1,2})[/-](\d{1,2})[/-](\d{2,4})(?!\d)/);
   if (m) {
     const y = m[3].length === 2 ? `20${m[3]}` : m[3];
     return realDate(y, m[1], m[2]);
   }
+  m = s.match(/^(?:[a-z]+,? )?(\d{1,2})?[ -]?([a-z]{3})[a-z]*\.?[ -](\d{1,2})?(?:,? |-)?(\d{4})(?!\d)/i);
+  if (m && !m[1] !== !m[3]) return realDate(m[4], String(MONTHS.indexOf(m[2].toLowerCase()) + 1), m[1] ?? m[3]);
   return "";
+}
+
+// "12/27", "Dec 27", "27-Dec": Google Sheets shows a date the way it was typed, often without
+// its year. Gives the first such day from `from` on, else the last one up to `to`.
+export function parseBareDate(v: string, to: string, from = ""): string {
+  const s = (v || "").trim();
+  const n = s.match(/^(\d{1,2})[/-](\d{1,2})$/);
+  const w = s.match(/^([a-z]{3})[a-z]*\.? (\d{1,2})$/i) ?? s.match(/^(\d{1,2})[ -]([a-z]{3})[a-z]*\.?$/i);
+  if (!n && !w) return "";
+  const named = w && (/\d/.test(w[1]) ? [w[2], w[1]] : [w[1], w[2]]);
+  const [m, d] = named ? [String(MONTHS.indexOf(named[0].toLowerCase()) + 1), named[1]] : [n![1], n![2]];
+  // Eight years back always reaches a leap day.
+  const days = Array.from({ length: 9 }, (_, i) => realDate(String(Number(to.slice(0, 4)) - i), m, d)).filter((x) => x && x <= to);
+  return (from && days.filter((x) => x >= from).at(-1)) || days[0] || "";
 }
 function realDate(y: string, m: string, d: string): string {
   const t = new Date(Date.UTC(Number(y), Number(m) - 1, Number(d)));
@@ -98,7 +117,8 @@ export function mapColumns(header: string[]): ColumnMap | null {
   };
 }
 
-export function importSalesCsv(text: string): { sales: Sale[]; skipped: number } | { error: string } {
+// today: "YYYY-MM-DD", for dates typed without a year.
+export function importSalesCsv(text: string, today = new Date().toLocaleDateString("en-CA")): { sales: Sale[]; skipped: number } | { error: string } {
   const rows = parseCsv(text);
   if (rows.length < 2) return { error: "That file has no rows." };
   // The header is the first row we can map (some exports put a title line above it).
@@ -116,10 +136,27 @@ export function importSalesCsv(text: string): { sales: Sale[]; skipped: number }
     const title = get(r, c.title).replace(/\s+/g, " ").slice(0, 200);
     const price = parsePrice(get(r, c.price));
     if (!title || price == null) { skipped++; continue; }
-    sales.push({ title, price, brand: get(r, c.brand).slice(0, 60), category: get(r, c.category).slice(0, 60), size: get(r, c.size).slice(0, 20), date: parseDate(get(r, c.date)) });
+    sales.push({ title, price, brand: get(r, c.brand).slice(0, 60), category: get(r, c.category).slice(0, 60), size: get(r, c.size).slice(0, 20), date: parseDate(get(r, c.date)) || parseBareDate(get(r, c.date), today) });
   }
   if (!sales.length) return { error: "No sold items with a price were found in that file." };
+  // Oldest first, so an export that lists the newest first doesn't lose its newest sales to the limit.
+  if (sales.length > MAX_SALES) sales.sort((a, b) => a.date.localeCompare(b.date));
   return { sales: sales.slice(-MAX_SALES), skipped };
+}
+
+// A new export replaces the dates it covers and leaves the rest: an export can be
+// just this year's orders, and loading it wiped every size and brand sold before.
+// An old sale with no date stays too, unless the file lists the same item.
+// A file without dates doesn't tell what it covers, so it replaces everything.
+export function mergeSales(old: Sale[], fresh: Sale[]): { sales: Sale[]; kept: number } {
+  const dates = fresh.map((s) => s.date).filter(Boolean).sort();
+  const first = dates[0], last = dates[dates.length - 1];
+  const item = (s: Sale) => JSON.stringify([s.title, s.size, s.price]);
+  const listed = new Set(fresh.map(item));
+  const others = first ? old.filter((s) => (s.date ? s.date < first || s.date > last : !listed.has(item(s)))) : [];
+  if (!others.length) return { sales: fresh, kept: 0 };
+  const sales = [...others, ...fresh].sort((a, b) => a.date.localeCompare(b.date)).slice(-MAX_SALES);
+  return { sales, kept: sales.filter((s) => others.includes(s)).length };
 }
 
 export type SaleMatch = Sale & { similarity: number };
@@ -155,9 +192,16 @@ function titleStartsWithBrand(title: string, brand: string): boolean {
 export function matchMySales(target: Pick<Analysis, "brand" | "brandTier" | "itemType" | "distinctiveFeatures" | "searchQuery">, sales: Sale[]): MySales {
   const fam = garmentFamily(target.itemType);
   const keyWords = designWords(target);
+  // No family for it ("Quarter zip", "Swimsuit"): only her sales that use the same word are the
+  // same kind. Without this, all of them were, and a quarter zip got the typical price of a tee.
+  // A sale that is another kind has to name the whole type: "full zip hoodie" isn't a quarter zip,
+  // "quarter zip sweatshirt" is, and so is one her sheet groups under "Sweaters & fleece".
+  const type = normWords(target.itemType);
+  const kind = type.at(-1) ?? "";
   const sameFamily = sales.filter((s) => {
-    const f = garmentFamily(`${s.category} ${s.title}`);
-    return fam === "other" || f === fam;
+    const words = `${s.category} ${s.title}`;
+    if (garmentFamily(words) === fam) return fam !== "other" || normWords(words).includes(kind);
+    return fam === "other" && ` ${normWords(words).join(" ")} `.includes(` ${type.join(" ")} `);
   });
   const scored: SaleMatch[] = sameFamily.map((s) => {
     const brandOk = brandMatches(target.brand, s.brand) || titleStartsWithBrand(s.title, target.brand)
@@ -185,7 +229,7 @@ export function matchMySales(target: Pick<Analysis, "brand" | "brandTier" | "ite
 export function cleanSales(x: unknown): Sale[] {
   if (!Array.isArray(x)) return [];
   const out: Sale[] = [];
-  for (const s of x.slice(0, MAX_SALES)) {
+  for (const s of x.slice(-MAX_SALES)) { // newest last, in her sheet and in imports
     if (!s || typeof s !== "object") continue;
     const o = s as Record<string, unknown>;
     const price = typeof o.price === "number" && Number.isFinite(o.price) && o.price > 0 && o.price < 100000 ? o.price : null;

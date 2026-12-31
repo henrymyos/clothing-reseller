@@ -109,7 +109,9 @@ export function rankKeywords(chosen: string[], hints: { styles?: string[]; age?:
   (hints.styles ?? []).forEach(add);
   if (hints.age === "90s") add("90s");
   if (hints.age === "00s") add("y2k");
-  const words = (hints.text ?? "").toLowerCase().split(/[^a-z0-9]+/);
+  // Someone's or some school's name, not a style: Sabrina Carpenter, Western Michigan.
+  const text = (hints.text ?? "").replace(/\bSabrina Carpenter\b|\bWestern (?=(Michigan|Kentucky|Illinois|Carolina|Washington|Oregon|Colorado|Connecticut|University)\b)/g, " ");
+  const words = text.toLowerCase().split(/[^a-z0-9]+/);
   for (const w of words) add(w);
   for (const w of words) (IMPLIED[w] ?? []).forEach(add);
   return out.slice(0, MAX_KEYWORDS) as Hashtag[];
@@ -118,7 +120,9 @@ export function rankKeywords(chosen: string[], hints: { styles?: string[]; age?:
 /** Exactly 5 hashtags from her word bank: the top-ranked keywords, then safe defaults. */
 export function pickHashtags(chosen: string[], hints: { styles?: string[]; age?: string; text?: string } = {}): Hashtag[] {
   const out: string[] = rankKeywords(chosen, hints).slice(0, MAX_HASHTAGS);
-  for (const d of ["casual", "vintage", "indie", "streetwear", "winter"]) if (out.length < MAX_HASHTAGS && !out.includes(d)) out.push(d);
+  // The fill-ins can't claim an age or a season the item may not have.
+  const old = hints.age && hints.age !== "Modern" ? ["vintage"] : [];
+  for (const d of ["casual", ...old, "indie", "streetwear", "normcore", "minimalist"]) if (out.length < MAX_HASHTAGS && !out.includes(d)) out.push(d);
   return out as Hashtag[];
 }
 
@@ -145,6 +149,15 @@ export const MAX_COLORS = 2;
 export const DEFAULT_FEES = { processingPct: 3.3, processingFixed: 0.45, boostPct: 12, buyerShipping: 3.99, salesTaxPct: 7 };
 export type Fees = typeof DEFAULT_FEES;
 
+/** A number box as she typed it: the number it starts with ("$5", "1,200", "12 oz"), or 0. */
+export const amount = (typed: string) => parseFloat(typed.replace(/[$,\s]/g, "")) || 0;
+
+/** The weight box in ounces: "20", "20 oz", "2 lb" or "1 lb 4 oz", the way the packed weight is shown. */
+export function ounces(typed: string): number {
+  const lb = /^\s*([\d.]+)\s*(?:lbs?|pounds?)(?![a-z])\.?/i.exec(typed);
+  return lb ? amount(lb[1]) * 16 + amount(typed.slice(lb[0].length).replace(/^[^\d.]+/, "")) : amount(typed);
+}
+
 // Typical packaging adds a few ounces (poly mailer, tissue, label).
 export const PACKAGING_OZ = 3;
 
@@ -155,7 +168,7 @@ export function cleanHashtag(t: string): string {
 export function formatInches(v: string): string {
   const s = v.trim();
   if (!s) return "";
-  return /^\d+(\.\d+)?$/.test(s) ? `${s}"` : s;
+  return /^(\d+(\.\d+)?|(\d+[ -])?\d\/\d|\d+ ?[¼½¾])$/.test(s) ? `${s}"` : s;
 }
 
 export type ListingDraft = {
@@ -229,19 +242,46 @@ const STYLE_WORDS: Record<string, string> = {
   sportswear: "sporty", sporty: "sporty", utility: "utility", punk: "punk", emo: "emo", goth: "goth",
   coquette: "coquette", techwear: "techwear", loungewear: "loungewear", outdoors: "outdoors", beach: "beach",
 };
-const COLOR_WORDS = /^(black|gr[ae]y|white|cream|tan|brown|khaki|green|olive|blue|navy|purple|pink|red|maroon|burgundy|orange|yellow|silver|gold|teal|beige|mocha|charcoal|heather|light|dark)$/i;
+const COLOR_WORDS = /^(black|gr[ae]y|white|cream|tan|brown|khaki|green|olive|blue|navy|purple|pink|red|maroon|burgundy|orange|yellow|silver|gold|teal|beige|mocha|charcoal|heather)$/i;
 const MIN_STYLE_WORDS = 3;
 
 const GARMENT_WORDS = /^(carpenter|bootcut|straight|wide|baggy|boxy|relaxed|cropped|oversized|v-neck|mock|turtleneck|puffer|bomber|board|basketball|athletic|striped|plaid|knit|graphic|waffle|thermal|henley|long|short|quarter|zip|crewneck|crew|sweatshirt|hoodie|sweater|cardigan|tee|t-shirt|shirt|polo|jersey|tank|top|blouse|jeans|denim|pants|trousers|joggers|cargo|cargos|shorts|skirt|dress|jacket|coat|fleece|vest|windbreaker|track|button|flannel|corduroy|cable)$/i;
+
+const wordKey = (w: string) => w.toLowerCase().replace(/[^a-z0-9]/g, "");
+
+// Where the brand sits in the first line ([start, end), or [0, 0] if it isn't there),
+// so "Navy" in Old Navy isn't read as the colour and nothing is put inside the name.
+function brandSpan(words: string[], brand: string): [number, number] {
+  const b = brand.trim().split(/\s+/).map(wordKey);
+  if (!b[0] || /^(unbranded|unknown)$/i.test(brand.trim())) return [0, 0];
+  const start = words.findIndex((_, i) => b.every((w, j) => wordKey(words[i + j] ?? "") === w));
+  return start < 0 ? [0, 0] : [start, start + b.length];
+}
+
+const lettersOnly = (w: string) => w.replace(/[^a-z-]/gi, "");
+const isColor = (w = "") => COLOR_WORDS.test(lettersOnly(w));
+
+// Says whether word i is part of the brand or another name: "Red" in "Boston Red Sox" isn't
+// the colour, "Western" in "Western Michigan" isn't the style, and nothing goes in between.
+// The first line keeps capitals for names, so a capital beside another one tells, unless
+// that is a word from the item ("Gray Hoodie").
+function nameTest(words: string[], bStart: number, bEnd: number) {
+  const inBrand = (i: number) => i >= bStart && i < bEnd;
+  const cap = (i: number) => /^\p{Lu}/u.test(words[i] ?? "");
+  const beside = (i: number) => cap(i) && !inBrand(i) && !isColor(words[i]) && !GARMENT_WORDS.test(lettersOnly(words[i])) && !STYLE_WORDS[wordKey(words[i])];
+  return (i: number) => inBrand(i) || (cap(i) && (beside(i + 1) || beside(i - 1)));
+}
 
 // Make sure the first line reads like hers and carries enough search words: a
 // colour, then style words, then the item. Missing pieces come from the item's
 // own colour, style tags and hashtags. "Old Navy waffle knit thermal" →
 // "Old Navy gray indie skater waffle knit thermal".
-export function enrichHeadline(headline: string, candidates: string[], color = ""): string {
+export function enrichHeadline(headline: string, candidates: string[], color = "", brand = ""): string {
   const words = headline.trim().split(/\s+/).filter(Boolean);
   if (!words.length) return headline;
-  const key = (w: string) => w.toLowerCase().replace(/[^a-z0-9]/g, "");
+  const key = wordKey;
+  const [bStart, bEnd] = brandSpan(words, brand);
+  const taken = nameTest(words, bStart, bEnd);
   const has = new Set(words.map((w) => STYLE_WORDS[key(w)]).filter(Boolean));
   const add: string[] = [];
   for (const c of candidates) {
@@ -251,10 +291,16 @@ export function enrichHeadline(headline: string, candidates: string[], color = "
   }
   // Where her lines put these: after the colour; with no colour, before the garment words.
   let at = -1;
-  for (let i = 0; i < Math.min(words.length, 7); i++) if (COLOR_WORDS.test(words[i].replace(/[^a-z]/gi, ""))) at = i + 1;
-  const needColor = at < 0 && color.trim() && !/^multi$/i.test(color.trim());
+  const c0 = words.slice(0, 7).findIndex((w, i) => !taken(i) && isColor(w));
+  // The whole colour ("navy blue", "black and white"), not a later one ("gray crewneck with red logo").
+  if (c0 >= 0) at = c0 + 1;
+  while (at > 0 && ((isColor(words[at]) && !taken(at)) || (/^(and|&)$/i.test(words[at] ?? "") && isColor(words[at + 1])))) at++;
+  // "Gray Mickey Mouse", "Black Sabbath": the item's colour or part of the name, the words can't tell. Not said twice.
+  const shade = (w: string) => key(w).replace("gray", "grey");
+  const said = words.slice(0, 7).some((w, i) => (i < bStart || i >= bEnd) && shade(w) === shade(color));
+  const needColor = at < 0 && !said && color.trim() && !/^multi$/i.test(color.trim());
   if (at < 0) {
-    const g = words.findIndex((w, i) => i > 0 && GARMENT_WORDS.test(w.replace(/[^a-z-]/gi, "")));
+    const g = words.findIndex((w, i) => i > 0 && !taken(i) && GARMENT_WORDS.test(lettersOnly(w)));
     at = g > 0 ? g : words.length;
   }
   const insert = [...(needColor ? [color.trim().toLowerCase()] : []), ...add];
@@ -274,7 +320,9 @@ export const MAX_HEADLINE_WORDS = 22;
  */
 export function insertKeywords(headline: string, extras: string[], brand = ""): string {
   const words = headline.trim().split(/\s+/).filter(Boolean);
-  const key = (w: string) => w.toLowerCase().replace(/[^a-z0-9]/g, "");
+  const key = wordKey;
+  const [bStart, bEnd] = brandSpan(words, brand);
+  const taken = nameTest(words, bStart, bEnd);
   const present = new Set(words.map(key));
   const add = extras.map(key).filter((k, i, a) => k && !present.has(k) && a.indexOf(k) === i)
     .slice(0, Math.max(0, MAX_HEADLINE_WORDS - words.length));
@@ -284,18 +332,16 @@ export function insertKeywords(headline: string, extras: string[], brand = ""): 
     return !!STYLE_WORDS[k] || (BANK.has(k) && !GARMENT_WORDS.test(k));
   };
   // The style run sits before the item words; insert after its last word.
-  const g0 = words.findIndex((w, i) => i > 0 && GARMENT_WORDS.test(w.replace(/[^a-z-]/gi, "")));
+  const g0 = words.findIndex((w, i) => i > 0 && i >= bEnd && !taken(i) && GARMENT_WORDS.test(lettersOnly(w)));
   let at = -1;
-  for (let i = (g0 > 0 ? g0 : words.length) - 1; i >= 0 && at < 0; i--) if (isStyle(words[i])) at = i + 1;
+  for (let i = (g0 > 0 ? g0 : words.length) - 1; i >= bEnd && at < 0; i--) if (!taken(i) && isStyle(words[i])) at = i + 1;
   if (at < 0) {
     // After the brand (if the line starts with it), then after a colour word right behind it.
-    const b = brand.trim().split(/\s+/).filter(Boolean);
-    const startsWithBrand = b.length > 0 && !/^(unbranded|unknown)$/i.test(brand.trim())
-      && b.every((w, i) => key(words[i] ?? "") === key(w));
-    at = startsWithBrand ? b.length : 0;
-    for (let i = at; i < Math.min(words.length, at + 3); i++) if (COLOR_WORDS.test(words[i].replace(/[^a-z]/gi, ""))) at = i + 1;
+    const startsWithBrand = bStart === 0 && bEnd > 0;
+    at = startsWithBrand ? bEnd : 0;
+    for (let i = at; i < Math.min(words.length, at + 3); i++) if (!taken(i) && isColor(words[i])) at = i + 1;
     if (!startsWithBrand && at === 0) {
-      const g = words.findIndex((w, i) => i > 0 && GARMENT_WORDS.test(w.replace(/[^a-z-]/gi, "")));
+      const g = words.findIndex((w, i) => i > 0 && !taken(i) && GARMENT_WORDS.test(lettersOnly(w)));
       at = g > 0 ? g : words.length;
     }
   }

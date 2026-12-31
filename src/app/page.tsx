@@ -1,24 +1,25 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import type { AnalyzeResponse, Comps } from "@/lib/schema";
 import type { MySales } from "@/lib/sales";
 import {
   AGES, COLORS, CONDITIONS, DEFAULT_FEES, DEPARTMENTS, HASHTAG_BANK, MAX_COLORS, MAX_DESCRIPTION, MAX_HASHTAGS,
   MAX_STYLES, MEASUREMENT_FIELDS, MEASUREMENT_KINDS, SOURCES, STYLES,
-  buildDescription, formatWeight, profit, shippedWeightOz,
+  amount, buildDescription, formatWeight, ounces, profit, shippedWeightOz,
   type MeasurementKind,
 } from "@/lib/depop";
 import { Card, Label, input } from "@/components/ui";
-import { inventoryToSales, nextSku, sheetRow, type InvItem } from "@/lib/inventory";
-import { readCopiedSku, readInventory, saveCopiedSku } from "@/lib/inventoryStore";
-import { draftFrom, readListing, runningAnalysis, saveListing, savePhotos, startAnalysis, type Analyzed, type Draft } from "@/lib/listing";
+import { breakEvenPrice, inventoryToSales, nextSku, sheetRow, type InvItem } from "@/lib/inventory";
+import { readCopiedSku, readFees, readInventory, saveCopiedSku, saveFees } from "@/lib/inventoryStore";
+import { MAX_RECENT, draftFrom, readListing, readRecent, runningAnalysis, saveListing, savePhotos, startAnalysis, withCondition, type Analyzed, type Draft, type RecentListing } from "@/lib/listing";
 import { readSales, type SalesStore } from "@/lib/salesStore";
 import { clearedMessage, whatWasCleared } from "@/lib/savedFlag";
 import { StyledPhotos } from "@/components/StyledPhotos";
 import type { PromptItem } from "@/lib/stylePrompts";
 import { PhotoError, photoErrorMessage, preparePhoto } from "@/lib/heic";
+import { copyText } from "@/lib/copyText";
 import { resizeImage } from "@/lib/resizeImage";
 import { parseManualComps, repriceWithManual } from "@/lib/pricing";
 
@@ -40,6 +41,7 @@ export default function Home() {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [restored, setRestored] = useState(false); // nothing is saved before the saved listing was read
 
+  const [recent, setRecent] = useState<RecentListing[]>([]);
   const [cleared, setCleared] = useState<string | null>(null);
 
   // Shows an analysis on this page, whether it was started here or before she opened My shop.
@@ -65,6 +67,7 @@ export default function Home() {
     /* eslint-disable react-hooks/set-state-in-effect */
     setSales(orders); setInventory(inv?.items ?? []);
     setPhotos(saved.photos); setNotes(saved.notes); setResult(saved.result); setDraft(saved.draft);
+    setRecent(readRecent());
     if (saved.result) setStatus("done");
     const run = runningAnalysis();
     if (run) void follow(run); // she left for My shop and came back before it finished
@@ -104,12 +107,21 @@ export default function Home() {
   function analyze() {
     if (!photos.length) return;
     void follow(startAnalysis(async () => {
-      const res = await fetch("/api/analyze", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ images: photos, description: notes.trim() || undefined, sales: pricingSales }),
-      });
-      const text = await res.text();
+      // Reading the photos can outlast a phone's auto-lock, and a locked phone drops the request.
+      const awake = navigator.wakeLock?.request("screen").catch(() => null);
+      let res: Response, text: string;
+      try {
+        res = await fetch("/api/analyze", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ images: photos, description: notes.trim() || undefined, sales: pricingSales }),
+        });
+        text = await res.text();
+      } catch {
+        throw new Error("The connection dropped before the listing came back. Check your signal and analyze again; your photos are still here.");
+      } finally {
+        void awake?.then((lock) => lock?.release());
+      }
       let data: AnalyzeResponse & { error?: string };
       try {
         data = JSON.parse(text);
@@ -117,11 +129,23 @@ export default function Home() {
         throw new Error(res.status === 413 ? "Those photos are too large together — try fewer or smaller photos." : res.status === 504 ? "The AI took too long to answer. Try again in a minute." : text.slice(0, 160) || `Request failed (${res.status})`);
       }
       if (!res.ok) throw new Error(data.error || "Analysis failed");
-      return { result: data, draft: draftFrom(data, photos, draft, () => nextSku(inventory, readCopiedSku())) };
+      // Two items analyzed before their rows are copied must not share a number.
+      return { result: data, draft: draftFrom(data, photos, result && draft ? { result, draft } : null, () => nextSku(inventory, readCopiedSku(), ...readRecent().map((r) => r.draft.sku))) };
     }));
   }
 
+  // "New item" sits next to Re-analyze: a slip would lose the photos, her edits and measurements.
+  const [last, setLast] = useState<{ photos: string[]; notes: string; done: Analyzed } | null>(null);
+  function bringBack() {
+    if (!last) return;
+    setPhotos(last.photos); setNotes(last.notes); setResult(last.done.result); setDraft(last.done.draft); setStatus("done"); setError(null);
+  }
+  function reopen(r: RecentListing) {
+    setNotes(r.notes); setResult(r.result); setDraft(r.draft); setRunId((n) => n + 1); setStatus("done"); setError(null);
+  }
   function startOver() {
+    if (result && draft) setLast({ photos, notes, done: { result, draft } });
+    setRecent(readRecent());
     setPhotos([]); setNotes(""); setResult(null); setDraft(null); setStatus("idle"); setError(null);
   }
 
@@ -209,9 +233,36 @@ export default function Home() {
               {status === "loading" ? "Analyzing…" : result ? "Re-analyze" : "Analyze"}
             </button>
           </div>
+          {last && !result && !photos.length && !notes && !preparing && (
+            <p role="status" className="mt-1 text-sm text-muted">
+              Ready for the next item. <button type="button" onClick={bringBack} className="min-h-11 font-semibold text-cherry hover:underline">Undo: bring the last one back</button>
+            </p>
+          )}
         </Card>
 
-        {error && <div className="mt-4 rounded-xl border border-cherry/30 bg-blush p-4 text-sm text-cherry-dark">{error}</div>}
+        {error && <div role="alert" className="mt-4 rounded-xl border border-cherry/30 bg-blush p-4 text-sm text-cherry-dark">{error}</div>}
+
+        {/* Only on the empty form: opening one there replaces nothing. */}
+        {!result && !photos.length && !preparing && status !== "loading" && recent.length > 0 && (
+          <div className="mt-4">
+            <Card>
+              <Label>Recent listings</Label>
+              <p className="mt-1 text-xs text-muted">Open one to copy it again or fix it, without a new analysis. Your last {MAX_RECENT} stay on this device, without their photos.</p>
+              <ul className="mt-2 divide-y divide-line">
+                {recent.map((r) => (
+                  <li key={r.at}>
+                    <button type="button" onClick={() => reopen(r)} className="min-h-11 w-full py-2 text-left text-sm hover:text-cherry">
+                      <span className="line-clamp-2 font-medium">{r.draft.headline || r.draft.sheetName}</span>
+                      <span className="block text-xs text-muted">
+                        {[r.draft.sku && `SKU ${r.draft.sku}`, r.draft.price && `$${r.draft.price}`, new Date(r.at).toLocaleDateString("en-US", { month: "short", day: "numeric" })].filter(Boolean).join(" · ")}
+                      </span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </Card>
+          </div>
+        )}
 
         {/* Hidden, not unmounted, during a re-analysis: if it fails, her edits are still there. */}
         {result && draft && <div hidden={status === "loading"}><Results key={runId} result={result} draft={draft} setDraft={setDraft} /></div>}
@@ -228,16 +279,19 @@ export default function Home() {
 function Results({ result, draft, setDraft }: { result: AnalyzeResponse; draft: Draft; setDraft: (d: Draft) => void }) {
   const set = <K extends keyof Draft>(k: K, v: Draft[K]) => setDraft({ ...draft, [k]: v });
   const description = useMemo(() => buildDescription(draft), [draft]);
-  const [fees, setFees] = useState(DEFAULT_FEES);
+  const [fees, setFees] = useState(readFees);
+  const setFee = (k: keyof typeof fees, v: number | null) => { const next = { ...fees, [k]: v ?? DEFAULT_FEES[k] }; setFees(next); saveFees(next); };
   const { cost, boosted, sellerPaysShipping, shippingCost, sheetName, manual } = draft;
   const [manualText, setManualText] = useState(manual.join(", "));
   const parsedManual = parseManualComps(manualText);
-  const shown = manual.length ? repriceWithManual(result, manual) : { suggested: result.suggestedPrice, low: result.priceLow, high: result.priceHigh, basis: result.priceBasis, reasoning: result.priceReasoning };
-  const applyManual = () => setDraft({ ...draft, manual: parsedManual.prices, price: String(repriceWithManual(result, parsedManual.prices).suggested) });
+  // Priced on the condition and flaws as she corrected them, not as the AI read them.
+  const edited = { ...result, condition: draft.condition, visibleFlaws: draft.flaws.filter((f) => f.trim()) };
+  const shown = manual.length ? repriceWithManual(edited, manual) : { suggested: result.suggestedPrice, low: result.priceLow, high: result.priceHigh, basis: result.priceBasis, reasoning: result.priceReasoning };
+  const applyManual = () => setDraft({ ...draft, manual: parsedManual.prices, price: String(repriceWithManual(edited, parsedManual.prices).suggested) });
   const clearManual = () => { setManualText(""); setDraft({ ...draft, manual: [], price: String(result.suggestedPrice) }); };
   const price = Number(draft.price) || 0;
-  const money = profit({ price, cost: Number(cost) || 0, boosted, sellerPaysShipping, shippingCost: Number(shippingCost) || 0, fees });
-  const shipOz = shippedWeightOz(Number(draft.weightOz) || 0);
+  const money = profit({ price, cost: amount(cost), boosted, sellerPaysShipping, shippingCost: amount(shippingCost), fees });
+  const shipOz = shippedWeightOz(ounces(draft.weightOz));
   const fields = MEASUREMENT_FIELDS[draft.measurementKind];
   const sizeMissing = !draft.size.trim() || /not visible/i.test(draft.size);
   // The styled-photo prompts follow her edits (brand, colours, department…).
@@ -312,7 +366,7 @@ function Results({ result, draft, setDraft }: { result: AnalyzeResponse; draft: 
           </div>
           {parsedManual.error && <p id="manual-comps-error" className="mt-1 text-xs text-cherry">{parsedManual.error}</p>}
           {manual.length > 0 && (
-            <button type="button" onClick={clearManual} className="mt-1 text-xs text-muted underline hover:text-cherry">Remove these prices</button>
+            <button type="button" onClick={clearManual} className="mt-1 text-xs text-muted underline hover:text-cherry pointer-coarse:min-h-11">Remove these prices</button>
           )}
         </details>
       </Card>
@@ -369,8 +423,8 @@ function Results({ result, draft, setDraft }: { result: AnalyzeResponse; draft: 
         <Label>Condition & flaws</Label>
         <div className="mt-2 flex flex-wrap gap-2">
           {CONDITIONS.map((c) => (
-            <button key={c} type="button" onClick={() => set("condition", c)}
-              className={`rounded-full border px-3 py-1 text-sm ${draft.condition === c ? "border-cherry bg-cherry text-on-cherry" : "border-line-strong bg-surface"}`}>{c}</button>
+            <button key={c} type="button" aria-pressed={draft.condition === c} onClick={() => setDraft(withCondition(result, draft, c))}
+              className={`rounded-full border px-3 py-1 text-sm pointer-coarse:min-h-11 ${draft.condition === c ? "border-cherry bg-cherry text-on-cherry" : "border-line-strong bg-surface"}`}>{c}</button>
           ))}
         </div>
         <p className="mt-3 text-xs text-muted">
@@ -383,7 +437,7 @@ function Results({ result, draft, setDraft }: { result: AnalyzeResponse; draft: 
               <button type="button" onClick={() => set("flaws", draft.flaws.filter((_, j) => j !== i))} className="rounded-lg border border-line-strong px-3 text-sm" aria-label={`Remove flaw ${i + 1}`}>×</button>
             </div>
           ))}
-          <button type="button" onClick={() => set("flaws", [...draft.flaws, ""])} className="text-sm font-medium text-ink-soft hover:text-cherry">+ Add a flaw</button>
+          <button type="button" onClick={() => set("flaws", [...draft.flaws, ""])} className="text-sm font-medium text-ink-soft hover:text-cherry pointer-coarse:min-h-11">+ Add a flaw</button>
         </div>
       </Card>
 
@@ -441,16 +495,21 @@ function Results({ result, draft, setDraft }: { result: AnalyzeResponse; draft: 
           <Row k="You receive" v={money.payout} bold />
           <Row k="Profit after what you paid" v={money.net} bold color={money.net >= 0 ? "text-sage" : "text-cherry"} />
         </dl>
+        {/\d/.test(cost) && (
+          <p className="mt-2 text-sm text-ink-soft">
+            Got an offer? You break even at <strong>${breakEvenPrice(amount(cost), boosted, fees, sellerPaysShipping ? amount(shippingCost) : null).toFixed(2)}</strong>; anything above that is profit.
+          </p>
+        )}
         <details className="mt-2 text-xs text-muted">
-          <summary className="cursor-pointer">Fee rates (Depop US defaults — edit if they&apos;ve changed)</summary>
+          <summary className="cursor-pointer">Fee rates (edit if Depop&apos;s have changed)</summary>
           <div className="mt-2 grid grid-cols-3 gap-2">
-            <FeeInput label="Processing %" value={fees.processingPct} onChange={(v) => setFees({ ...fees, processingPct: v })} />
-            <FeeInput label="Processing $" value={fees.processingFixed} onChange={(v) => setFees({ ...fees, processingFixed: v })} />
-            <FeeInput label="Boost %" value={fees.boostPct} onChange={(v) => setFees({ ...fees, boostPct: v })} />
-            <FeeInput label="Buyer shipping $" value={fees.buyerShipping} onChange={(v) => setFees({ ...fees, buyerShipping: v })} />
-            <FeeInput label="Sales tax %" value={fees.salesTaxPct} onChange={(v) => setFees({ ...fees, salesTaxPct: v })} />
+            <FeeInput label="Processing %" value={fees.processingPct} onChange={(v) => setFee("processingPct", v)} />
+            <FeeInput label="Processing $" value={fees.processingFixed} onChange={(v) => setFee("processingFixed", v)} />
+            <FeeInput label="Boost %" value={fees.boostPct} onChange={(v) => setFee("boostPct", v)} />
+            <FeeInput label="Buyer shipping $" value={fees.buyerShipping} onChange={(v) => setFee("buyerShipping", v)} />
+            <FeeInput label="Sales tax %" value={fees.salesTaxPct} onChange={(v) => setFee("salesTaxPct", v)} />
           </div>
-          <p className="mt-1">Processing is charged on everything the buyer pays — item, shipping and tax.</p>
+          <p className="mt-1">Processing is charged on everything the buyer pays — item, shipping and tax. Your rates are kept on this device and used on My shop too; empty a box to go back to Depop&apos;s US default.</p>
         </details>
         <div className="mt-4 rounded-xl border border-line p-3 text-sm">
           <p className="font-medium">Add to your inventory sheet</p>
@@ -548,12 +607,14 @@ function Field({ label, children }: { label: string; children: React.ReactNode }
   return <label className="mt-3 block text-sm"><span className="font-medium">{label}</span><div className="mt-1">{children}</div></label>;
 }
 function TextField({ label, value, onChange, warn }: { label: string; value: string; onChange: (v: string) => void; warn?: string }) {
+  const id = useId();
   return (
-    <label className="text-sm">
-      <span className="flex items-center justify-between font-medium">{label}<CopyButton text={value} label="Copy" /></span>
-      <input value={value} onChange={(e) => onChange(e.target.value)} className={`${input} mt-1 ${warn ? "border-honey" : ""}`} />
-      {warn && <span className="mt-1 block text-xs text-honey">{warn}</span>}
-    </label>
+    // The Copy button stays outside the label: inside it, the label would name and press the button, not the input.
+    <div className="text-sm">
+      <div className="flex items-center justify-between font-medium"><label htmlFor={id} className="grow">{label}</label><CopyButton text={value} label="Copy" name={`Copy ${label.toLowerCase()}`} /></div>
+      <input id={id} value={value} onChange={(e) => onChange(e.target.value)} aria-describedby={warn ? `${id}-warn` : undefined} className={`${input} mt-1 ${warn ? "border-honey" : ""}`} />
+      {warn && <span id={`${id}-warn`} className="mt-1 block text-xs text-honey">{warn}</span>}
+    </div>
   );
 }
 function SelectField({ label, value, options, onChange }: { label: string; value: string; options: readonly string[]; onChange: (v: string) => void }) {
@@ -575,9 +636,9 @@ function Chips({ label, options, value, max, onChange }: { label: string; option
           const on = value.includes(o);
           const full = !on && value.length >= max;
           return (
-            <button key={o} type="button" disabled={full}
+            <button key={o} type="button" disabled={full} aria-pressed={on}
               onClick={() => onChange(on ? value.filter((x) => x !== o) : [...value, o])}
-              className={`rounded-full border px-2.5 py-0.5 text-xs ${on ? "border-cherry bg-cherry text-on-cherry" : "border-line-strong bg-surface"} ${full ? "opacity-40" : ""}`}>
+              className={`rounded-full border px-2.5 py-0.5 text-xs pointer-coarse:min-h-9 pointer-coarse:px-3 ${on ? "border-cherry bg-cherry text-on-cherry" : "border-line-strong bg-surface"} ${full ? "opacity-40" : ""}`}>
               {o}
             </button>
           );
@@ -586,15 +647,20 @@ function Chips({ label, options, value, max, onChange }: { label: string; option
     </div>
   );
 }
-function CopyButton({ text, label, primary, onCopied }: { text: string; label: string; primary?: boolean; onCopied?: () => void }) {
-  const [done, setDone] = useState(false);
+function CopyButton({ text, label, name, primary, onCopied }: { text: string; label: string; name?: string; primary?: boolean; onCopied?: () => void }) {
+  const [state, setState] = useState<"copied" | "failed" | null>(null);
   return (
-    <button type="button"
-      onClick={async () => { try { await navigator.clipboard.writeText(text); onCopied?.(); setDone(true); setTimeout(() => setDone(false), 1400); } catch { /* clipboard blocked */ } }}
+    <button type="button" aria-label={state ? undefined : name}
+      onClick={async () => {
+        const ok = await copyText(text);
+        if (ok) onCopied?.();
+        setState(ok ? "copied" : "failed");
+        setTimeout(() => setState(null), 1400);
+      }}
       className={primary
-        ? "shrink-0 rounded-lg bg-cherry px-3 py-1.5 text-sm font-semibold text-on-cherry shadow-sm shadow-cherry/30 hover:bg-cherry-dark"
-        : "shrink-0 rounded px-1.5 text-xs font-normal text-muted hover:text-cherry"}>
-      {done ? "Copied!" : label}
+        ? "shrink-0 rounded-lg bg-cherry px-3 py-1.5 text-sm font-semibold text-on-cherry shadow-sm shadow-cherry/30 hover:bg-cherry-dark pointer-coarse:min-h-11"
+        : "shrink-0 rounded px-1.5 text-xs font-normal text-muted hover:text-cherry pointer-coarse:-my-3 pointer-coarse:min-h-11 pointer-coarse:px-3"}>
+      {state === "copied" ? "Copied!" : state === "failed" ? "Couldn't copy" : label}
     </button>
   );
 }
@@ -605,12 +671,12 @@ function Row({ k, v, bold, color }: { k: string; v: number; bold?: boolean; colo
     </div>
   );
 }
-function FeeInput({ label, value, onChange }: { label: string; value: number; onChange: (v: number) => void }) {
+function FeeInput({ label, value, onChange }: { label: string; value: number; onChange: (v: number | null) => void }) {
   return (
     <label>
       {label}
       {/* Uncontrolled: a number written back on each key would eat the "." in "3.5". */}
-      <input inputMode="decimal" defaultValue={value} onChange={(e) => { const n = Number(e.target.value); if (n >= 0) onChange(n); }}
+      <input inputMode="decimal" defaultValue={value} onChange={(e) => { const n = Number(e.target.value); if (n >= 0) onChange(e.target.value.trim() ? n : null); }}
         onBlur={(e) => { e.target.value = String(value); }} className={`${input} mt-1`} />
     </label>
   );

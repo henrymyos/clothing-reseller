@@ -97,7 +97,7 @@ export async function POST(req: NextRequest) {
     };
     analysis.keywords = rankKeywords(analysis.keywords, hints);
     const hashtags: string[] = pickHashtags(analysis.keywords, hints);
-    analysis.headline = enrichHeadline(analysis.headline, [...analysis.styles, ...analysis.keywords, analysis.age === "Modern" ? "" : "vintage"], analysis.colors[0]);
+    analysis.headline = enrichHeadline(analysis.headline, [...analysis.styles, ...analysis.keywords, analysis.age === "Modern" ? "" : "vintage"], analysis.colors[0], analysis.brand);
     analysis.headline = insertKeywords(analysis.headline, overflowKeywords(analysis.keywords, hashtags, analysis.headline), analysis.brand);
     // A size "from the tag" must come with the text actually read off it — a wrong
     // size on a listing means a return, so an unquoted guess becomes "Not visible".

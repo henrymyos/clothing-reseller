@@ -26,12 +26,27 @@ describe("recommendations", () => {
   const recs = recommend(r, sales, "2026-10-04");
   const of = (k: string) => recs.filter((x) => x.kind === k);
 
+  it("doesn't count items ticked sold without a price as stock left to sell", () => {
+    const gone = Array.from({ length: 8 }, (_, i) => item({ sku: `G${i}`, name: "Tote bag", noSoldPrice: true }));
+    const stock = (xs: InvItem[]) => recommend(analyzeInventory(xs, "2026-10-04"), sales, "2026-10-04").find((x) => x.kind === "stock");
+    expect(stock([...items, ...gone])).toEqual(stock(items));
+  });
+
   it("says what to buy more of, with a max price that keeps her usual profit", () => {
     expect(of("buy")[0].title).toBe("Buy more thermals & henleys");
     expect(of("buy")[0].detail).toMatch(/pay up to \$\d/);
   });
   it("warns about slow sellers", () => {
     expect(of("skip").map((x) => x.title)).toContain("Be picky with jeans & pants");
+  });
+  it("gives no advice or price from the leftover mix of hats, bags and the rest", () => {
+    const hats = [
+      ...Array.from({ length: 8 }, () => item({ name: "Trucker hat", sold: true, soldDate: "2026-09-25", soldPrice: 30, revenue: 27 })),
+      item({ name: "Leather bag", listed: "2026-08-01", listPrice: 80 }),
+    ];
+    const r = analyzeInventory(hats, "2026-10-04");
+    expect(recommend(r, [], "2026-10-04").map((x) => x.title).join()).not.toMatch(/other/i);
+    expect(r.stale[0].price).toBe(68); // 15% off, not what her hats sell for
   });
   it("reads sizes and brands from her Depop orders", () => {
     expect(of("size")[0].title).toBe("Look for L and M");
@@ -41,6 +56,16 @@ describe("recommendations", () => {
     expect(of("boost")).toHaveLength(1);
     expect(of("stock")[0].detail).toMatch(/sold ~5 a week/);
     expect(of("markdown")[0].title).toBe("Mark down 5 slow items"); // 3 jeans + 2 thermals listed 30+ days
+  });
+  it("doesn't count slow items already near break-even as ones to mark down", () => {
+    const slow = item({ name: "Tote bag", cost: 12, listed: "2026-07-01", listPrice: 15 });
+    const markdown = (xs: InvItem[]) => recommend(analyzeInventory(xs, "2026-10-04"), [], "2026-10-04").find((x) => x.kind === "markdown")!;
+    const some = markdown([...items, slow]);
+    expect(some.title).toBe("Mark down 5 slow items");
+    expect(some.detail).toMatch(/1 more is already near break-even: re-list or bundle it instead/);
+    const none = markdown([...items.filter((i) => i.sold), slow]);
+    expect(none.title).toBe("Re-list or bundle 1 slow item");
+    expect(none.detail).toMatch(/^It's been listed 30\+ days with \$12 paid in/);
   });
   it("stays quiet with too little history", () => {
     expect(recommend(analyzeInventory(items.slice(0, 3), "2026-10-04"), [], "2026-10-04")).toEqual([]);

@@ -102,6 +102,26 @@ describe("direct Gemini structured output", () => {
     expect(parts).toContainEqual({ inlineData: { mimeType: "image/jpeg", data: PHOTO.split(",")[1] } });
   });
 
+  it("keeps an answer with a word outside a fixed list instead of asking another model", async () => {
+    fakeNetwork(() => geminiReply({ ...ANALYSIS, colors: ["Gray"], styles: ["skater", "Surfer", "Indie"], keywords: ["Thermal", "waffle", ...ANALYSIS.keywords] }));
+    const { object } = await analyze();
+    expect(calls).toHaveLength(1);
+    expect(object).toMatchObject({ colors: ["Grey"], styles: ["Skater", "Indie"], keywords: ANALYSIS.keywords });
+  });
+
+  it("counts a word written two ways once, so the repeat doesn't take a real one's place", async () => {
+    fakeNetwork(() => geminiReply({ ...ANALYSIS, colors: ["Gray", "Grey", "White"], styles: ["Indie", "indie", "Skater", "Grunge"], keywords: ["Thermal", ...ANALYSIS.keywords] }));
+    const { object } = await analyze();
+    expect(object).toMatchObject({ colors: ["Grey", "White"], styles: ["Indie", "Skater", "Grunge"], keywords: ANALYSIS.keywords });
+  });
+
+  it("asks another model when no colour in the answer is one of Depop's", async () => {
+    fakeNetwork(() => geminiReply({ ...ANALYSIS, colors: ["Chartreuse"] }));
+    const used: string[] = [];
+    await analyze((id) => used.push(id));
+    expect(used).toEqual([PRIMARY_MODEL]);
+  });
+
   it("works for the re-pricing schema too", async () => {
     fakeNetwork(() => geminiReply({ priceLow: 16, priceHigh: 24, suggestedPrice: 20, priceReasoning: "Your similar thermals sold for $20." }));
     const { object } = await withModelFallback((model, abortSignal) =>

@@ -9,6 +9,7 @@ export function quantile(sorted: number[], q: number): number {
 }
 
 const money = (n: number) => `$${Math.round(n)}`;
+const range = (lo: number, hi: number) => (money(lo) === money(hi) ? money(lo) : `${money(lo)}–${money(hi)}`);
 
 // One plain sentence on what the price is based on, built from the evidence.
 export function explainPrice(
@@ -22,7 +23,7 @@ export function explainPrice(
   const m = mine?.matches ?? [];
   if (m.length >= 2) {
     const p = m.map((s) => s.price).sort((a, b) => a - b);
-    parts.push(`Your ${m.length} similar sold items went for ${p[0] === p[p.length - 1] ? money(p[0]) : `${money(p[0])}–${money(p[p.length - 1])}`}`);
+    parts.push(`Your ${m.length} similar sold items went for ${range(p[0], p[p.length - 1])}`);
   } else if (m.length === 1) {
     parts.push(`You sold a similar one for ${money(m[0].price)}`);
   } else if (mine?.familyMedian != null) {
@@ -30,9 +31,9 @@ export function explainPrice(
   }
   if (manual.length) {
     const p = [...manual].sort((a, b) => a - b);
-    parts.push(`the ${p.length} Depop prices you found ask ${money(p[0])}–${money(p[p.length - 1])}`);
+    parts.push(`the ${p.length} Depop prices you found ask ${range(p[0], p[p.length - 1])}`);
   }
-  if (comps) parts.push(`${comps.sampleSize} matching Depop listings ask ${money(comps.low)}–${money(comps.high)} (median ${money(comps.median)}), and items usually sell a little under that`);
+  if (comps) parts.push(`${comps.sampleSize} matching Depop listings ask ${range(comps.low, comps.high)} (median ${money(comps.median)}), and items usually sell a little under that`);
   let s = parts.join("; ");
   s = s.charAt(0).toUpperCase() + s.slice(1);
   if (!s) return "Estimated from the photos.";
