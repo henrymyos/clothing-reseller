@@ -13,7 +13,7 @@ export interface Decoded {
 export interface CanvasLike {
   width: number;
   height: number;
-  getContext(type: "2d"): Pick<CanvasRenderingContext2D, "drawImage" | "transform"> | null;
+  getContext(type: "2d"): Pick<CanvasRenderingContext2D, "drawImage" | "transform" | "fillRect" | "fillStyle"> | null;
   toDataURL(type: string, quality: number): string;
 }
 
@@ -69,6 +69,9 @@ export async function resizeImage(
   canvas.height = plan.canvasHeight;
   const ctx = canvas.getContext("2d");
   if (!ctx) throw new Error("Canvas unavailable");
+  // JPEG has no transparency: a cut-out from a background remover would turn black.
+  ctx.fillStyle = "#fff";
+  ctx.fillRect(0, 0, plan.canvasWidth, plan.canvasHeight);
   if (plan.transform) ctx.transform(...plan.transform);
   ctx.drawImage(source, 0, 0, plan.drawWidth, plan.drawHeight);
   return canvas.toDataURL("image/jpeg", quality);
