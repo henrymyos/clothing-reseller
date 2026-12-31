@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { analyzeInventory, importInventory, matchesSearch, OTHER, reportCsv, type ItemCalc, type Report } from "@/lib/inventory";
+import { analyzeInventory, importInventory, matchesSearch, OTHER, reportCsv, yearSalesCsv, type ItemCalc, type Report } from "@/lib/inventory";
 import { median } from "@/lib/comps";
 import { importSalesCsv, mergeSales, NO_BRAND, type Sale } from "@/lib/sales";
 import { readSales, saveSales, type SalesStore } from "@/lib/salesStore";
@@ -150,7 +150,7 @@ export default function Shop() {
               <p className="mt-2 text-xs text-muted">
                 Estimates use the fee rates on List an item: {fees.processingPct}% + ${fees.processingFixed} payment processing on what the buyer pays, plus {fees.boostPct}% when a boosted listing sells. Sold items with a payout in your sheet use the real number.
               </p>
-              <button type="button" onClick={() => downloadCsv(report)} className="mt-3 rounded-lg border border-line-strong px-3 py-2 text-xs font-semibold hover:bg-blush">
+              <button type="button" onClick={() => downloadCsv(`snaplist-profit-${todayIso()}.csv`, reportCsv(report))} className="mt-3 rounded-lg border border-line-strong px-3 py-2 text-xs font-semibold hover:bg-blush">
                 Download the full breakdown (CSV)
               </button>
               <p className="mt-1.5 text-xs text-muted">Works as a backup too: load the file under “Your data” to get your items back, or to move them to another phone.</p>
@@ -302,11 +302,11 @@ function OrdersImport({ store, onChange }: { store: SalesStore | null; onChange:
   );
 }
 
-function downloadCsv(r: Report) {
-  const url = URL.createObjectURL(new Blob([reportCsv(r)], { type: "text/csv" }));
+function downloadCsv(name: string, text: string) {
+  const url = URL.createObjectURL(new Blob([text], { type: "text/csv" }));
   const a = document.createElement("a");
   a.href = url;
-  a.download = `snaplist-profit-${todayIso()}.csv`;
+  a.download = name;
   a.click();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
@@ -506,6 +506,13 @@ function Years({ r }: { r: Report }) {
       <p className="mt-1 text-xs text-muted">An item counts in the year it sold, with what you paid for it whenever you bought it.{r.years.some((y) => !y.year) && " Sales with no selling date are under “No date”: add their dates to put them in the right year."}</p>
       <Table head={["Year", "Sold", "Sales", "Depop fees", "Paid for them", "Profit"]}
         rows={r.years.map((y) => [y.year || "No date", y.sold, usd(y.sales), usd(y.fees), usd(y.cost), usd(y.profit)])} />
+      <div className="mt-3 flex flex-wrap gap-2">
+        {r.years.filter((y) => y.year).map(({ year }) => (
+          <button key={year} type="button" onClick={() => downloadCsv(`snaplist-sales-${year}.csv`, yearSalesCsv(r, year))} className="min-h-11 rounded-lg border border-line-strong px-3 py-2 text-xs font-semibold hover:bg-blush">
+            Save {year} sales (CSV)
+          </button>
+        ))}
+      </div>
     </Card>
   );
 }
