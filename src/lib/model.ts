@@ -23,7 +23,8 @@ export const PRIMARY_MODEL = "anthropic/claude-haiku-4-5";
 // is rejected as tier-restricted or rate-limited (e.g. no paid credits on the team).
 // Different providers so one model's free-tier rate limit doesn't sink the whole chain.
 // Several, so a retired model or one provider's outage can't take the app down.
-export const FALLBACK_MODELS = ["google/gemini-2.5-flash-lite", "openai/gpt-5-nano", "google/gemini-3.1-flash-lite"];
+// Models leave the free tier too: check vercel.com/ai-gateway/models?freeTier=true.
+export const FALLBACK_MODELS = ["google/gemini-2.5-flash-lite", "openai/gpt-5-nano", "mistral/mistral-5-nano"];
 export const GATEWAY_MODELS = [PRIMARY_MODEL, ...FALLBACK_MODELS];
 
 export const directGeminiEnabled = () => !!process.env.GOOGLE_GENERATIVE_AI_API_KEY?.trim();
