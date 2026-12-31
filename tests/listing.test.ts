@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { MAX_RECENT, draftFrom, readListing, readRecent, runningAnalysis, saveListing, savePhotos, startAnalysis, withCondition, type Analyzed } from "@/lib/listing";
+import { MAX_RECENT, draftFrom, readListing, readRecent, runningAnalysis, saveListing, savePhotos, startAnalysis, swapKept, withCondition, type Analyzed } from "@/lib/listing";
 import type { AnalyzeResponse } from "@/lib/schema";
 
 const result = {
@@ -48,6 +48,25 @@ describe("draftFrom", () => {
   });
   it("never carries one item's measurements into another", () => {
     expect(draftFrom(result, [other], { result, draft: { ...edited, brand: "Old Navy", manual: [30, 30] } }, () => "42")).toMatchObject({ sku: "42", measurements: {}, cost: "", brand: "Gap", manual: [] });
+  });
+});
+
+describe("swapKept", () => {
+  const listing = (headline: string): Analyzed => ({ result, draft: { ...draftFrom(result, [front], null, () => "41"), headline } });
+  const before = listing("before"), after = listing("after, edited");
+
+  it("keeps the edits an undo replaces, and the photos added since the re-analysis", () => {
+    const undone = swapKept({ photos: [front], notes: "", done: before, sameItem: true }, { photos: [front, tag], notes: "tag added", done: after });
+    expect(undone.show).toMatchObject({ photos: [front, tag], notes: "tag added", done: before });
+    expect(swapKept(undone.kept!, undone.show).show).toMatchObject({ photos: [front, tag], notes: "tag added", done: after });
+  });
+  it("brings back the last item with its photos after a recent listing was opened, and that one after it", () => {
+    const undone = swapKept({ photos: [front, tag], notes: "mine", done: before, sameItem: false }, { photos: [], notes: "old", done: after });
+    expect(undone.show).toMatchObject({ photos: [front, tag], notes: "mine", done: before });
+    expect(swapKept(undone.kept!, undone.show).show).toMatchObject({ photos: [], notes: "old", done: after });
+  });
+  it("keeps nothing when it replaces the empty form", () => {
+    expect(swapKept({ photos: [front], notes: "", done: before, sameItem: false }, { photos: [], notes: "", done: null }).kept).toBeNull();
   });
 });
 

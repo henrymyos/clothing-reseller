@@ -13,7 +13,7 @@ import {
 import { Card, Label, input } from "@/components/ui";
 import { breakEvenPrice, inventoryToSales, nextSku, sheetRow, type InvItem } from "@/lib/inventory";
 import { readCopiedSku, readFees, readInventory, saveCopiedSku, saveFees } from "@/lib/inventoryStore";
-import { MAX_RECENT, draftFrom, readListing, readRecent, runningAnalysis, saveListing, savePhotos, startAnalysis, withCondition, type Analyzed, type Draft, type RecentListing } from "@/lib/listing";
+import { MAX_RECENT, draftFrom, readListing, readRecent, runningAnalysis, saveListing, savePhotos, startAnalysis, swapKept, withCondition, type Analyzed, type Draft, type Kept, type RecentListing } from "@/lib/listing";
 import { readSales, type SalesStore } from "@/lib/salesStore";
 import { clearedMessage, whatWasCleared } from "@/lib/savedFlag";
 import { StyledPhotos } from "@/components/StyledPhotos";
@@ -106,7 +106,7 @@ export default function Home() {
 
   function analyze() {
     if (!photos.length) return;
-    setLast(result && draft ? { photos, notes, done: { result, draft } } : null);
+    setLast(result && draft ? { photos, notes, done: { result, draft }, sameItem: true } : null);
     void follow(startAnalysis(async () => {
       // Reading the photos can outlast a phone's auto-lock, and a locked phone drops the request.
       const awake = navigator.wakeLock?.request("screen").catch(() => null);
@@ -136,20 +136,20 @@ export default function Home() {
   }
 
   // "New item" and Re-analyze sit side by side: a slip on either would lose her edits.
-  const [last, setLast] = useState<{ photos: string[]; notes: string; done: Analyzed } | null>(null);
+  const [last, setLast] = useState<Kept | null>(null);
   function bringBack() {
     if (!last) return;
-    // A re-analysis kept the photos and notes, so ones she added since stay.
-    if (!result) { setPhotos(last.photos); setNotes(last.notes); }
-    setResult(last.done.result); setDraft(last.done.draft); setStatus("done"); setError(null);
+    const { show, kept } = swapKept(last, { photos, notes, done: result && draft ? { result, draft } : null });
+    setLast(kept);
+    setPhotos(show.photos); setNotes(show.notes); setResult(show.done.result); setDraft(show.done.draft); setStatus("done"); setError(null);
     setRunId((n) => n + 1);
   }
   function reopen(r: RecentListing) {
-    setLast(null); // or the re-analysis undo would offer the listing before this one
+    // The "New item" undo stays: it has the only copy of that item's photos.
     setNotes(r.notes); setResult(r.result); setDraft(r.draft); setRunId((n) => n + 1); setStatus("done"); setError(null);
   }
   function startOver() {
-    if (result && draft) setLast({ photos, notes, done: { result, draft } });
+    if (result && draft) setLast({ photos, notes, done: { result, draft }, sameItem: false });
     setRecent(readRecent());
     setPhotos([]); setNotes(""); setResult(null); setDraft(null); setStatus("idle"); setError(null);
   }
@@ -245,7 +245,7 @@ export default function Home() {
           )}
           {last && result && last.done.result !== result && status === "done" && (
             <p role="status" className="mt-1 text-sm text-muted">
-              This replaced your last analysis and edits. <button type="button" onClick={bringBack} className="min-h-11 font-semibold text-cherry hover:underline">Undo</button>
+              {last.sameItem ? "This replaced your last analysis and edits." : "Your last item is kept, photos too."} <button type="button" onClick={bringBack} disabled={preparing} className="min-h-11 font-semibold text-cherry hover:underline disabled:opacity-40">{last.sameItem ? "Undo" : "Undo: bring the last one back"}</button>
             </p>
           )}
         </Card>
