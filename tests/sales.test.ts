@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { cleanSales, importSalesCsv, mapColumns, matchMySales, parseCsv, parsePrice, type Sale } from "@/lib/sales";
+import { cleanSales, importSalesCsv, mapColumns, matchMySales, parseCsv, parsePrice, type Sale, mergeSales, MAX_SALES } from "@/lib/sales";
 
 // Shaped like a marketplace sales export: buyer details and fee columns that must
 // never be kept, quoted commas, a $ price, and a title line above the header.
@@ -50,12 +50,28 @@ describe("importSalesCsv", () => {
     expect("sales" in got && got.sales.map((s) => s.date)).toEqual(iso);
     expect(cleanSales(dates.map((date) => ({ title: "Tee", price: 10, date }))).map((s) => s.date)).toEqual(iso);
   });
+  it("reads dates without a year, so the file doesn't replace every sale before it", () => {
+    const r = importSalesCsv("Date of sale,Description,Item price\n12/27,Tee,10\nJan 3,Hat,12\nlast week,Bag,9", "2027-01-05") as { sales: Sale[] };
+    expect(r.sales.map((s) => s.date)).toEqual(["2026-12-27", "2027-01-03", ""]);
+    const old = { title: "Old coat", brand: "", category: "", size: "", price: 40, date: "2026-05-01" };
+    expect(mergeSales([old], r.sales).kept).toBe(1);
+  });
   it("explains a file it can't use", () => {
     expect(importSalesCsv("Buyer,Address\nJane,1 Main")).toEqual({ error: expect.stringMatching(/description and a price/) });
   });
 });
 
 describe("matchMySales", () => {
+  it("a hat, or a kind it doesn't know, isn't priced from every sale she made", () => {
+    const old = ["Nike hoodie", "Nike tee", "Nike jacket", "Nike quarter zip"].map((title, i): Sale => ({ title, brand: "Nike", category: "", size: "M", price: 20 + i, date: "2026-12-01" }));
+    const like = (itemType: string) => matchMySales({ brand: "Nike", brandTier: "mainstream", itemType, distinctiveFeatures: [], searchQuery: "" }, old);
+    expect(like("Trucker hat")).toMatchObject({ matches: [], familyMedian: null, familyCount: 0 });
+    expect(like("Quarter-zip").matches.map((s) => s.title)).toEqual(["Nike quarter zip"]);
+    // "Zip" alone doesn't make a full-zip hoodie one; her own quarter zips count under any group or fabric.
+    old.push(...["Nike full zip hoodie", "Nike zip up jacket"].map((title) => ({ ...old[0], title })),
+      { ...old[0], title: "Nike swoosh quarter zip", category: "Sweaters & fleece" }, { ...old[0], title: "Nike quarter zip sweatshirt" });
+    expect(like("Quarter zip").matches.map((s) => s.title).sort()).toEqual(["Nike quarter zip", "Nike quarter zip sweatshirt", "Nike swoosh quarter zip"]);
+  });
   const sales = (importSalesCsv(CSV) as { sales: Sale[] }).sales;
   it("finds her sold cardigans by brand for a branded knit", () => {
     const m = matchMySales({ brand: "Sonoma", brandTier: "mainstream", itemType: "Cardigan", distinctiveFeatures: ["cable knit"], searchQuery: "sonoma cardigan" }, sales);
@@ -97,8 +113,39 @@ describe("matchMySales", () => {
     ]);
     expect(m.matches.map((s) => s.title)).toEqual(["Grey script tee", "Vintage Champion tee", "Red Champion tee"]);
   });
+  it("keeps her newest sales when there are too many", () => {
+    const kept = cleanSales(Array.from({ length: MAX_SALES + 2 }, (_, i) => ({ title: `t${i}`, price: 10 })));
+    expect([kept.length, kept[0].title, kept.at(-1)!.title]).toEqual([MAX_SALES, "t2", `t${MAX_SALES + 1}`]);
+  });
   it("cleans whatever the client sends", () => {
     expect(cleanSales([{ title: "x", price: 10, buyer: "Jane" }, { title: "", price: 5 }, { title: "y", price: -1 }, "junk"]))
       .toEqual([{ title: "x", price: 10, brand: "", category: "", size: "", date: "" }]);
+  });
+});
+
+describe("loading another export", () => {
+  const sale = (title: string, date: string) => ({ title, date, price: 20, brand: "Nike", category: "", size: "M" });
+  const titles = (r: { sales: { title: string }[] }) => r.sales.map((s) => s.title);
+  const old = [sale("last year", "2026-11-02"), sale("refunded since", "2027-01-05"), sale("no date", "")];
+
+  it("replaces the dates it covers and keeps the rest", () => {
+    const r = mergeSales(old, [sale("new", "2027-02-01"), sale("january", "2027-01-01")]);
+    expect(titles(r)).toEqual(["no date", "last year", "january", "new"]);
+    expect(r.kept).toBe(2);
+    expect(titles(mergeSales([sale("newer", "2027-03-01")], [sale("older file", "2026-05-01")]))).toEqual(["older file", "newer"]);
+  });
+  it("keeps a sale with no date even when no other old sale stays, unless the file lists that item", () => {
+    const undated = sale("no date", "");
+    expect(titles(mergeSales([undated], [sale("new", "2027-02-01")]))).toEqual(["no date", "new"]);
+    expect(mergeSales([undated], [sale("no date", "2027-02-01")])).toEqual({ sales: [sale("no date", "2027-02-01")], kept: 0 });
+  });
+  it("loading the same file twice changes nothing, and a file without dates replaces everything", () => {
+    expect(mergeSales(old, old)).toEqual({ sales: old, kept: 0 });
+    expect(mergeSales(old, [sale("undated", "")])).toEqual({ sales: [sale("undated", "")], kept: 0 });
+  });
+  it("lets the oldest sales go at the limit", () => {
+    const r = mergeSales(old, Array.from({ length: MAX_SALES }, (_, i) => sale(`n${i}`, "2027-01-10")));
+    expect(r.sales).toHaveLength(MAX_SALES);
+    expect(r.kept).toBe(0);
   });
 });

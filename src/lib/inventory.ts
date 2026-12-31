@@ -4,8 +4,8 @@
 // how fast things sell, which kinds of items and which sourcing trips pay best,
 // and what to do about stock that isn't moving.
 
-import { DEFAULT_FEES, profit, type Fees } from "@/lib/depop";
-import { parseCsv, parseDate, parsePrice, type Sale } from "@/lib/sales";
+import { DEFAULT_FEES, amount, profit, type Fees } from "@/lib/depop";
+import { parseBareDate, parseCsv, parseDate, parsePrice, type Sale } from "@/lib/sales";
 import { garmentFamily, median, quantile } from "@/lib/comps";
 
 export type InvItem = {
@@ -32,7 +32,7 @@ const money = (v: string): number | null => {
   return parsePrice(s);
 };
 
-type Cols = Record<"sold" | "sku" | "name" | "cost" | "purchased" | "listed" | "listPrice" | "soldDate" | "soldPrice" | "revenue", number>;
+type Cols = Record<"sold" | "sku" | "name" | "cost" | "purchased" | "listed" | "listPrice" | "soldDate" | "soldPrice" | "revenue" | "estimated", number>;
 
 export function mapInventoryColumns(header: string[]): Cols | null {
   const h = header.map((x) => x.trim().toLowerCase().replace(/\s+/g, " "));
@@ -48,10 +48,11 @@ export function mapInventoryColumns(header: string[]): Cols | null {
   // before the generic ones, so "price" never steals the wrong column.
   const c = {
     soldDate: find(/^(selling|sold|sale) date$/, /^date sold$/, /^sold on$/),
-    purchased: find(/^(purchase|purchased|bought|buy) date$/, /^date (purchased|bought)$/),
-    listed: find(/^(listing|listed|list) date$/, /^date listed$/),
+    purchased: find(/^(purchase|purchased|bought|buy) date$/, /^date (purchased|bought)$/, /^(purchased|bought)( on)?$/),
+    listed: find(/^(listing|listed|list) date$/, /^date listed$/, /^listed( on)?$/),
     listPrice: find(/^(listing|listed|list|asking) price$/),
     soldPrice: find(/^(selling|sold|sale) price$/, /^sold for$/),
+    estimated: find(/^payout estimated$/), // the downloaded report: "yes" = our guess, not what Depop paid
     revenue: find(/^(revenue|payout|net|received|earnings|take home)/),
     cost: find(/^(cost|paid|purchase price|buy price|cost price|cogs)/),
     sold: find(/^sold\??$/, /^status$/),
@@ -63,11 +64,15 @@ export function mapInventoryColumns(header: string[]): Cols | null {
 }
 
 // noCost: items left out because nothing says what she paid (0 counts as a cost).
-export function importInventory(text: string): { items: InvItem[]; skipped: number; noCost: string[] } | { error: string } {
+// today: "YYYY-MM-DD", for dates typed without a year.
+export function importInventory(text: string, today = new Date().toLocaleDateString("en-CA")): { items: InvItem[]; skipped: number; noCost: string[] } | { error: string } {
+  // Sheets puts quotes around a cell with a line break in it, which would cut its row in two.
+  // Never across a tab: a lone " (a ditto mark) would pair with a later one and swallow the rows between.
+  const unquoted = text.replace(/(^|[\t\n])"((?:[^"\t]|"")*)"(?=[\t\r\n]|$)/g, (_, before, cell) => before + cell.replace(/""/g, '"').replace(/\s+/g, " "));
   // Pasted from Google Sheets → tab-separated; a downloaded file → CSV.
-  const firstLine = text.split(/\r?\n/, 1)[0] ?? "";
+  const firstLine = unquoted.split(/\r?\n/, 1)[0] ?? "";
   const rows = firstLine.includes("\t")
-    ? text.split(/\r?\n/).map((l) => l.split("\t")).filter((r) => r.some((f) => f.trim()))
+    ? unquoted.split(/\r?\n/).map((l) => l.split("\t")).filter((r) => r.some((f) => f.trim()))
     : parseCsv(text);
   if (rows.length < 2) return { error: "That sheet has no rows." };
   let headerAt = -1, cols: Cols | null = null;
@@ -83,11 +88,18 @@ export function importInventory(text: string): { items: InvItem[]; skipped: numb
   const noCost: string[] = [];
   for (const r of rows.slice(headerAt + 1)) {
     const name = get(r, c.name).replace(/\s+/g, " ").slice(0, 200);
-    const cost = money(get(r, c.cost)) ?? (get(r, c.cost) ? 0 : null);
+    // "0", "free" and the "$ -" an accounting format shows for zero are a cost of 0; "?" or "TBD" isn't one.
+    const cost = money(get(r, c.cost)) ?? (/^\D*0+([.,]0+)?\D*$|^free$|^\$?\s*-\s*$/i.test(get(r, c.cost)) ? 0 : null);
     if (!name) { skipped++; continue; }
     if (cost == null) { noCost.push(get(r, c.sku) || name); continue; }
     const soldPrice = money(get(r, c.soldPrice));
-    const soldDate = parseDate(get(r, c.soldDate));
+    // Dates without a year take it from each other: bought, then listed, then sold.
+    const dates = { bought: get(r, c.purchased), listed: get(r, c.listed), sold: get(r, c.soldDate) };
+    const boughtFull = parseDate(dates.bought), soldFull = parseDate(dates.sold);
+    // Listed before sold: a sale is only placed right once the listing it follows has its year.
+    const listedFirst = parseDate(dates.listed) || (boughtFull && parseBareDate(dates.listed, soldFull || today, boughtFull));
+    const soldDate = soldFull || parseBareDate(dates.sold, today, listedFirst || boughtFull);
+    const listed = listedFirst || parseBareDate(dates.listed, soldDate || today);
     const flag = get(r, c.sold).toLowerCase();
     const ticked = c.sold >= 0 && /^(true|yes|y|x|✓|✔|sold|1)$/.test(flag);
     const sold = c.sold >= 0 && flag ? ticked && soldPrice != null : soldPrice != null && !!soldDate;
@@ -95,13 +107,13 @@ export function importInventory(text: string): { items: InvItem[]; skipped: numb
       sku: get(r, c.sku).slice(0, 20),
       name,
       cost,
-      purchased: parseDate(get(r, c.purchased)),
-      listed: parseDate(get(r, c.listed)),
+      purchased: boughtFull || parseBareDate(dates.bought, listed || soldDate || today),
+      listed,
       listPrice: money(get(r, c.listPrice)),
       sold,
       soldDate: sold ? soldDate : "",
       soldPrice: sold ? soldPrice : null,
-      revenue: sold ? money(get(r, c.revenue)) : null,
+      revenue: sold && !/^yes$/i.test(get(r, c.estimated)) ? money(get(r, c.revenue)) : null,
       ...(ticked && !sold ? { noSoldPrice: true } : {}),
     });
   }
@@ -141,6 +153,8 @@ const med = (xs: number[]) => (xs.length ? median([...xs].sort((a, b) => a - b))
 
 // Her shop in plain groups. Thermals/henleys are split out because they're most of it.
 // Short words match whole, or "Steelers" is a tee and "harvest" is a vest.
+// OTHER is only what's left over (hats, bags): no advice or price can come from that mix.
+export const OTHER = "Other";
 export function itemGroup(name: string): string {
   const t = name.toLowerCase();
   if (/thermal|henley|waffle/.test(t)) return "Thermals & henleys";
@@ -148,12 +162,16 @@ export function itemGroup(name: string): string {
   const fam = garmentFamily(t);
   if (fam === "shorts") return "Shorts";
   if (fam === "jeans" || fam === "trousers") return "Jeans & pants";
+  if (fam === "dress" || fam === "skirt") return "Dresses & skirts";
+  if (fam === "shoes") return "Shoes";
+  if (/^(hat|bag|scarf|belt)$/.test(fam)) return OTHER; // a knit beanie isn't a sweater
+  if (fam === "jacket" && !/fleece/.test(t)) return "Jackets & coats";
   if (/hoodie|sweatshirt|crewneck(?!.*\b(t-?shirts?|tees?)\b)/.test(t)) return "Hoodies & crewnecks";
   if (/quarter zip|sweater|cardigan|knit|fleece|\bvests?\b/.test(t)) return "Sweaters & fleece";
   if (/shorts/.test(t)) return "Shorts";
   if (/jean|pants|trousers|joggers|cargos?$/.test(t)) return "Jeans & pants";
-  if (/polo|shirt|\btees?\b|\btank|\btops?\b|long sleeve|jersey/.test(t)) return "Shirts & tees";
-  return "Other";
+  if (/polo|shirt|\btees?\b|\btank|\btops?\b|long sleeve|jersey|\bflannels?\b/.test(t)) return "Shirts & tees";
+  return OTHER;
 }
 
 export type ItemCalc = InvItem & {
@@ -178,11 +196,13 @@ export const payoutAt = (price: number, boosted: boolean, fees: Fees) =>
   profit({ price, cost: 0, boosted, sellerPaysShipping: false, shippingCost: 0, fees }).payout;
 
 // Lowest whole-dollar-ish price (to the cent) whose payout covers the cost.
-export function breakEvenPrice(cost: number, boosted: boolean, fees: Fees): number {
-  let lo = 0, hi = Math.max(5, cost * 3 + 10);
+// `label`: what the shipping label costs when she pays for it.
+export function breakEvenPrice(cost: number, boosted: boolean, fees: Fees, label: number | null = null): number {
+  const payoutAt = (price: number) => profit({ price, cost: 0, boosted, sellerPaysShipping: label != null, shippingCost: label ?? 0, fees }).payout;
+  let lo = 0, hi = Math.max(5, (cost + (label ?? 0)) * 3 + 10);
   for (let i = 0; i < 40; i++) {
     const mid = (lo + hi) / 2;
-    if (payoutAt(mid, boosted, fees) >= cost) hi = mid; else lo = mid;
+    if (payoutAt(mid) >= cost) hi = mid; else lo = mid;
   }
   return Math.ceil(hi * 100) / 100;
 }
@@ -247,9 +267,11 @@ export type Report = {
     medianDaysToSell: number | null; soldWithin7: number;
     offerShare: number; avgOfferOff: number | null;
     boostedShare: number | null; boostFees: number | null;
+    boostTopFee: boolean;                     // boosting cost more than everything else Depop kept
     estimatedPayouts: number;
   };
   months: { month: string; sold: number; sales: number; profit: number; spent: number }[];
+  years: { year: string; sold: number; sales: number; fees: number; cost: number; profit: number }[]; // by year sold, newest first; year "" = sold with no date, last
   groups: GroupStat[];
   hauls: Haul[];
   best: ItemCalc[];
@@ -279,6 +301,13 @@ export function analyzeInventory(raw: InvItem[], today: string, s: Settings = DE
   for (const i of items) if (i.purchased) { const m = mOf(i.purchased.slice(0, 7)); m.spent = r2(m.spent + i.cost); }
   const months = [...monthMap.values()].sort((a, b) => a.month.localeCompare(b.month));
 
+  // Undated sales keep their own row, so the years always add up to the all-time totals.
+  const years = [...new Set(sold.map((i) => i.soldDate.slice(0, 4)))].sort().reverse().map((year) => {
+    const xs = sold.filter((i) => i.soldDate.slice(0, 4) === year);
+    const sales = sum(xs.map((i) => i.soldPrice!)), paid = sum(xs.map((i) => i.payout!)), cost = sum(xs.map((i) => i.cost));
+    return { year, sold: xs.length, sales, fees: r2(sales - paid), cost, profit: r2(paid - cost) };
+  });
+
   // Sourcing trips: everything bought on the same day.
   const hauls: Haul[] = groupStats(items.filter((i) => i.purchased), (i) => i.purchased).map((g) => {
     const xs = items.filter((i) => i.purchased === g.key);
@@ -294,19 +323,23 @@ export function analyzeInventory(raw: InvItem[], today: string, s: Settings = DE
     .filter((i) => (i.ageDays ?? 0) >= s.staleDays && i.listPrice != null && !i.noSoldPrice)
     .sort((a, b) => (b.ageDays ?? 0) - (a.ageDays ?? 0))
     .map((item) => {
-      const prices = [...(groupSold.get(item.group) ?? [])].sort((a, b) => a - b);
+      const prices = [...(item.group === OTHER ? [] : groupSold.get(item.group) ?? [])].sort((a, b) => a - b);
       const typical = prices.length >= 3 ? Math.round(quantile(prices, 0.5)) : null;
       const floor = Math.ceil(item.breakEven! + 1);
-      let price = Math.round(item.listPrice! * 0.85);
+      // Toward what they usually sell for, one step at a time: straight to it, a $60 jacket was sent
+      // to $20 at once, and a $21 tee to $20 after weeks of no buyer.
+      const drop = Math.round(item.listPrice! * 0.85), most = Math.round(item.listPrice! * 0.7);
+      let price = Math.min(drop, Math.max(most, typical ?? drop));
       let reason = `listed ${item.ageDays} days`;
-      if (typical != null && item.listPrice! > typical) {
-        price = typical;
-        reason += `; your ${item.group.toLowerCase()} usually sell for ~$${typical}`;
-      } else reason += "; a 15% drop to get it moving";
+      if (typical != null && price < drop) reason += `; your ${item.group.toLowerCase()} usually sell for ~$${typical}${price > typical ? ", so go down in steps" : ""}`;
+      else reason += "; a 15% drop to get it moving";
       if (price < floor) { price = floor; reason += ` (kept above break-even $${item.breakEven!.toFixed(2)})`; }
       if (price >= item.listPrice!) { price = item.listPrice!; reason = `listed ${item.ageDays} days and already near break-even — try a re-list or bundle instead of a price cut`; }
       return { item, price, reason };
     });
+
+  const fees = r2(grossSales - payout);
+  const boostFees = withRev.length ? sum(boostedSold.map((i) => (i.soldPrice! * s.fees.boostPct) / 100)) : null;
 
   const issues: string[] = [];
   const skus = new Map<string, number>();
@@ -317,7 +350,7 @@ export function analyzeInventory(raw: InvItem[], today: string, s: Settings = DE
   const noPrice = unsold.filter((i) => i.noSoldPrice);
   if (noPrice.length) issues.push(`${noPrice.length} item${noPrice.length === 1 ? " is" : "s are"} marked sold with no selling price, so ${noPrice.length === 1 ? "it counts" : "they count"} as unsold (${names(noPrice)}).`);
   const noDate = sold.filter((i) => !i.soldDate);
-  if (noDate.length) issues.push(`${noDate.length} sold item${noDate.length === 1 ? " has" : "s have"} no selling date, so ${noDate.length === 1 ? "it's" : "they're"} missing from the monthly totals (${names(noDate)}).`);
+  if (noDate.length) issues.push(`${noDate.length} sold item${noDate.length === 1 ? " has" : "s have"} no selling date, so ${noDate.length === 1 ? "it's" : "they're"} missing from the monthly totals and under "No date" in the yearly ones (${names(noDate)}).`);
   const noList = unsold.filter((i) => !i.noSoldPrice && (!i.listed || i.listPrice == null));
   if (noList.length) issues.push(`${noList.length} unsold item${noList.length === 1 ? " has" : "s have"} no listing date or price yet (${names(noList)}).`);
   const est = sold.filter((i) => i.payoutEstimated).length;
@@ -333,7 +366,7 @@ export function analyzeInventory(raw: InvItem[], today: string, s: Settings = DE
     items, sold, unsold,
     totals: {
       items: items.length, sold: sold.length, unsold: unsold.length, sellThrough: items.length ? sold.length / items.length : 0,
-      grossSales, payout, fees: r2(grossSales - payout), costOfSold, profit: r2(payout - costOfSold),
+      grossSales, payout, fees, costOfSold, profit: r2(payout - costOfSold),
       totalSpent, cashBack: r2(payout - totalSpent),
       unsoldCost: sum(unsold.map((i) => i.cost)), unsoldPotential: sum(unsold.filter((i) => i.projected != null).map((i) => i.projected! + i.cost)),
       avgProfit: avg(sold.map((i) => i.profit!)), medianProfit: med(sold.map((i) => i.profit!)),
@@ -341,10 +374,11 @@ export function analyzeInventory(raw: InvItem[], today: string, s: Settings = DE
       medianDaysToSell: med(days), soldWithin7: days.length ? days.filter((d) => d <= 7).length / days.length : 0,
       offerShare: sold.length ? offered.length / sold.length : 0, avgOfferOff: avg(offered.map((i) => i.offerOff!)),
       boostedShare: withRev.length ? boostedSold.length / withRev.length : null,
-      boostFees: withRev.length ? sum(boostedSold.map((i) => (i.soldPrice! * s.fees.boostPct) / 100)) : null,
+      boostFees, boostTopFee: (boostFees ?? 0) > fees - (boostFees ?? 0),
       estimatedPayouts: est,
     },
     months,
+    years,
     groups: groupStats(items, (i) => i.group).sort((a, b) => b.sold + b.unsold - (a.sold + a.unsold)),
     hauls,
     best: byProfit.slice(0, 5),
@@ -363,10 +397,10 @@ export function inventoryToSales(items: InvItem[]): Sale[] {
     .map((i) => ({ title: i.name, brand: "", category: garmentFamily(i.name) === "other" ? itemGroup(i.name) : "", size: "", price: i.soldPrice!, date: i.soldDate }));
 }
 
-// Next SKU in her numbering ("0189" → "0190"). `copied` is the last one she pasted into
-// her sheet from here, which the imported copy doesn't have yet.
-export function nextSku(items: InvItem[], copied = ""): string {
-  const nums = [...items.map((i) => i.sku), copied].filter((k) => /^\d+$/.test(k));
+// Next SKU in her numbering ("0189" → "0190"). `listed` are the ones she used here (the last
+// row she copied, her recent listings), which the imported copy of her sheet doesn't have yet.
+export function nextSku(items: InvItem[], ...listed: string[]): string {
+  const nums = [...items.map((i) => i.sku), ...listed.map((k) => k.trim())].filter((k) => /^\d+$/.test(k));
   if (!nums.length) return "";
   const width = Math.max(...nums.map((k) => k.length));
   return String(Math.max(...nums.map(Number)) + 1).padStart(width, "0");
@@ -375,21 +409,45 @@ export function nextSku(items: InvItem[], copied = ""): string {
 // One row in her sheet's column order, ready to paste into Google Sheets.
 export function sheetRow(v: { sku: string; name: string; cost: string; listPrice: string; date: Date }): string {
   const d = `${v.date.getMonth() + 1}/${v.date.getDate()}/${v.date.getFullYear()}`;
-  const c = Number(v.cost), p = Number(v.listPrice);
-  return ["FALSE", v.sku, v.name, Number.isFinite(c) && v.cost ? c.toFixed(2) : "", "", d, Number.isFinite(p) && v.listPrice ? p.toFixed(2) : ""].join("\t");
+  // Read like the profit card does ("$5", "1,200"); a cost left blank here drops the item from My shop.
+  const cell = (typed: string) => (/\d/.test(typed) ? amount(typed).toFixed(2) : "");
+  return ["FALSE", v.sku, v.name, cell(v.cost), "", d, cell(v.listPrice)].join("\t");
 }
+
+// Search box: every word somewhere in the SKU or name, in any order. "nike hoodie" finds
+// "Nike grey hoodie" and "levis" finds "Levi's".
+const plain = (s: string) => s.toLowerCase().replace(/[^\p{L}\p{N}\s]/gu, "");
+export function matchesSearch(item: Pick<InvItem, "sku" | "name">, query: string): boolean {
+  const hay = plain(`${item.sku} ${item.name}`);
+  return plain(query).split(/\s+/).every((w) => hay.includes(w));
+}
+
+const csvText = (rows: (string | number | null)[][]) => rows.map((row) => row.map((v) => {
+  const s = v == null ? "" : String(v);
+  return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+}).join(",")).join("\n") + "\n";
 
 // Everything computed, as a CSV to keep or paste back into the sheet.
 export function reportCsv(r: Report): string {
-  const q = (v: string | number | null) => {
-    const s = v == null ? "" : String(v);
-    return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
-  };
   const head = ["SKU", "Name", "Group", "Sold", "Cost", "Purchased", "Listed", "List price", "Sold date", "Sold price", "Payout", "Payout estimated", "Profit", "ROI %", "Days to sell", "Offer discount", "Boosted", "Days listed (unsold)", "Profit at list price", "Break-even price"];
   const rows = r.items.map((i) => [
-    i.sku, i.name, i.group, i.sold ? "yes" : "no", i.cost.toFixed(2), i.purchased, i.listed, i.listPrice, i.soldDate, i.soldPrice, i.payout,
+    // Ticked sold without a price still says "yes", or the backup loads back as stock to mark down.
+    i.sku, i.name, i.group, i.sold || i.noSoldPrice ? "yes" : "no", i.cost.toFixed(2), i.purchased, i.listed, i.listPrice, i.soldDate, i.soldPrice, i.payout,
     i.sold ? (i.payoutEstimated ? "yes" : "no") : "", i.profit, i.roi != null ? Math.round(i.roi * 100) : null, i.daysToSell, i.offerOff,
     i.boosted == null ? "" : i.boosted ? "yes" : "no", i.ageDays, i.projected, i.breakEven,
   ]);
-  return [head, ...rows].map((row) => row.map(q).join(",")).join("\n") + "\n";
+  return csvText([head, ...rows]);
+}
+
+// One year's sales, item by item with a total: the rows behind the By year table, for taxes.
+// No column is called cost or price, so loading it by mistake is refused, not taken for her stock.
+export function yearSalesCsv(r: Report, year: string): string {
+  const y = r.years.find((x) => x.year === year);
+  const rows = r.items.filter((i) => i.sold && i.soldDate.slice(0, 4) === year).sort((a, b) => a.soldDate.localeCompare(b.soldDate))
+    .map((i) => [i.soldDate, i.sku, i.name, i.soldPrice!.toFixed(2), (i.soldPrice! - i.payout!).toFixed(2), i.payoutEstimated ? "yes" : "no", i.cost.toFixed(2), i.profit!.toFixed(2)]);
+  return csvText([
+    ["Date sold", "SKU", "Item", "Sold for", "Depop fees", "Fees estimated", "Bought for", "Profit"],
+    ...rows,
+    ...(y ? [["Total", "", `${y.sold} sold`, y.sales.toFixed(2), y.fees.toFixed(2), "", y.cost.toFixed(2), y.profit.toFixed(2)]] : []),
+  ]);
 }

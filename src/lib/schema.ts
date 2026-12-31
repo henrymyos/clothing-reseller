@@ -109,9 +109,19 @@ const ANALYSIS_ARRAY_MAX: Partial<Record<keyof Analysis, number>> = {
   keywords: 12,
 };
 
+// Lists whose words must come from a fixed set.
+const ANALYSIS_ARRAY_WORDS: Partial<Record<keyof Analysis, readonly string[]>> = {
+  colors: COLORS,
+  styles: STYLES,
+  keywords: HASHTAG_BANK,
+};
+// Capitals don't matter, and models write "Gray" for Depop's "Grey".
+const wordKey = (w: unknown) => String(w).trim().toLowerCase().replace("gray", "grey");
+
 /**
- * generateObject repair hook: if the model's JSON only broke the array length limits,
- * trim the lists and let validation run again. Returns null (no repair) otherwise.
+ * generateObject repair hook: one word outside a fixed list, or a list that is too long,
+ * would throw away a whole good answer. Respell the words, drop repeats and the ones
+ * that aren't in the list, trim, and let validation run again. Returns null (no repair) otherwise.
  */
 export async function trimAnalysisArrays({ text }: { text: string }): Promise<string | null> {
   let data: unknown;
@@ -122,13 +132,14 @@ export async function trimAnalysisArrays({ text }: { text: string }): Promise<st
   }
   if (!data || typeof data !== "object" || Array.isArray(data)) return null;
   const obj = data as Record<string, unknown>;
-  let changed = false;
+  const before = JSON.stringify(obj);
   for (const [key, max] of Object.entries(ANALYSIS_ARRAY_MAX)) {
     const v = obj[key];
-    if (Array.isArray(v) && v.length > (max as number)) {
-      obj[key] = v.slice(0, max);
-      changed = true;
-    }
+    if (!Array.isArray(v)) continue;
+    const words = ANALYSIS_ARRAY_WORDS[key as keyof Analysis];
+    const known = words ? v.flatMap((w) => words.find((x) => wordKey(x) === wordKey(w)) ?? []) : v;
+    obj[key] = [...new Set(known)].slice(0, max); // "Gray" and "Grey" are one colour
   }
-  return changed ? JSON.stringify(obj) : null;
+  const after = JSON.stringify(obj);
+  return after === before ? null : after;
 }

@@ -4,7 +4,7 @@
 // Every recommendation states the numbers behind it.
 
 import { median } from "@/lib/comps";
-import { DEFAULT_SETTINGS, payoutAt, type Report, type Settings } from "@/lib/inventory";
+import { DEFAULT_SETTINGS, OTHER, payoutAt, type Report, type Settings } from "@/lib/inventory";
 import { NO_BRAND, type Sale } from "@/lib/sales";
 
 export type Rec = {
@@ -25,7 +25,8 @@ export function recommend(r: Report, sales: Sale[] = [], today: string, s: Setti
   const targetProfit = Math.max(3, round(med(sold.map((i) => i.profit!)) ?? 5));
 
   // 1. What to buy more of, and the most to pay for it.
-  const groups = r.groups.filter((g) => g.sold >= 5 && (g.avgProfit ?? 0) > 0);
+  const kinds = r.groups.filter((g) => g.key !== OTHER);
+  const groups = kinds.filter((g) => g.sold >= 5 && (g.avgProfit ?? 0) > 0);
   const score = (g: (typeof groups)[number]) => (g.avgProfit ?? 0) * g.sellThrough / Math.max(1, g.medianDays ?? 1) ** 0.5;
   const ranked = [...groups].sort((a, b) => score(b) - score(a));
   for (const g of ranked.slice(0, 2)) {
@@ -40,7 +41,7 @@ export function recommend(r: Report, sales: Sale[] = [], today: string, s: Setti
   }
 
   // 2. What piles up or ties money up.
-  for (const g of r.groups.filter((x) => x.sold + x.unsold >= 6)) {
+  for (const g of kinds.filter((x) => x.sold + x.unsold >= 6)) {
     if (ranked.slice(0, 2).some((x) => x.key === g.key)) continue;
     if (g.medianDays != null && g.medianDays >= 14) {
       out.push({ kind: "skip", title: `Be picky with ${g.key.toLowerCase()}`, detail: `They take a median ${g.medianDays} days to sell, so the money sits in stock. Only buy standout pieces.` });
@@ -112,14 +113,15 @@ export function recommend(r: Report, sales: Sale[] = [], today: string, s: Setti
       detail: `Boosted items sold in a median ${db} day${db === 1 ? "" : "s"}, unboosted in ${dn} (${b.length} vs ${nb.length} sales). Boosting has cost about ${usd(Math.round(fee))} so far at ${s.fees.boostPct}% a sale.${helps ? " Keep boosting the slower kinds of items." : " Unboosted items sell about as fast, so skip the boost on your quick sellers and keep the money."}`,
     });
   } else if (b.length >= 5) {
-    out.push({ kind: "boost", title: "Try a few listings without boosting", detail: `Almost every sale was boosted, costing about ${usd(Math.round(r.totals.boostFees ?? 0))}. Leave a few fast sellers unboosted to see if they sell just as quickly.` });
+    out.push({ kind: "boost", title: "Try a few listings without boosting", detail: `${b.length} of ${known.length} sales were boosted, costing about ${usd(Math.round(r.totals.boostFees ?? 0))}. Leave a few fast sellers unboosted to see if they sell just as quickly.` });
   }
 
   // 7. Restock timing from the recent selling pace.
   const since = (d: string) => (Date.parse(today) - Date.parse(d)) / 86_400_000;
   const recent = sold.filter((i) => i.soldDate && since(i.soldDate) <= 14).length;
   const perWeek = recent / 2;
-  const listed = r.unsold.filter((i) => i.listPrice != null).length;
+  // Ticked sold but missing its price: counted as unsold, but it is no longer there to sell.
+  const listed = r.unsold.filter((i) => i.listPrice != null && !i.noSoldPrice).length;
   if (perWeek >= 1) {
     const weeks = listed / perWeek;
     out.push({
@@ -132,7 +134,13 @@ export function recommend(r: Report, sales: Sale[] = [], today: string, s: Setti
   // 8. Stale stock.
   if (r.stale.length) {
     const tied = r.stale.reduce((n, x) => n + x.item.cost, 0);
-    out.push({ kind: "markdown", title: `Mark down ${r.stale.length} slow item${r.stale.length === 1 ? "" : "s"}`, detail: `They've been listed ${s.staleDays}+ days with ${usd(Math.round(tied))} paid in. Suggested prices are in “Not moving” below.` });
+    // Some already sit near break-even: "Not moving" says to re-list or bundle those, not to cut.
+    const cuts = r.stale.filter((x) => x.price < x.item.listPrice!).length, held = r.stale.length - cuts;
+    const items = (n: number) => `${n} slow item${n === 1 ? "" : "s"}`;
+    const detail = `${r.stale.length === 1 ? "It's" : "They've"} been listed ${s.staleDays}+ days with ${usd(Math.round(tied))} paid in.`;
+    out.push(cuts
+      ? { kind: "markdown", title: `Mark down ${items(cuts)}`, detail: `${detail} Suggested prices are in “Not moving” below.${held ? ` ${held} more ${held === 1 ? "is" : "are"} already near break-even: re-list or bundle ${held === 1 ? "it" : "them"} instead.` : ""}` }
+      : { kind: "markdown", title: `Re-list or bundle ${items(held)}`, detail: `${detail} The price is already near break-even, so a cut would lose money.` });
   }
   return out;
 }

@@ -11,6 +11,7 @@ export function readSales(): SalesStore | null {
   } catch { return null; }
 }
 
-export function saveSales(v: SalesStore | null) {
-  try { if (v) localStorage.setItem(SALES_KEY, JSON.stringify(v)); else localStorage.removeItem(SALES_KEY); } catch { /* storage full or blocked */ }
+// False when the browser wouldn't keep it.
+export function saveSales(v: SalesStore | null): boolean {
+  try { if (v) localStorage.setItem(SALES_KEY, JSON.stringify(v)); else localStorage.removeItem(SALES_KEY); return true; } catch { return false; } // storage full or blocked
 }

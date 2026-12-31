@@ -1,3 +1,4 @@
+import { NoObjectGeneratedError } from "ai";
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import {
   withModelFallback, modelChain, usualModels, issueKind, resetModelSkips,
@@ -94,6 +95,19 @@ describe("model fallback without a Google key (as before)", () => {
     });
     expect(out).toBe("ok");
     expect(tried).toEqual([PRIMARY_MODEL, FALLBACK_MODELS[0], FALLBACK_MODELS[1]]);
+  });
+
+  it("one garbled answer benches a model for seconds, an outage for minutes", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    const triedAMinuteAfter = async (error: Error) => {
+      resetModelSkips();
+      await withModelFallback(async (_m, _s, id) => { if (id === PRIMARY_MODEL) throw error; });
+      vi.setSystemTime(Date.now() + 60_000);
+      return withModelFallback(async (_m, _s, id) => id);
+    };
+    const garbled = new NoObjectGeneratedError({ message: "No object generated: response did not match schema.", response: { id: "", timestamp: new Date(), modelId: "" }, usage: {} as never, finishReason: "stop" });
+    expect(await triedAMinuteAfter(garbled)).toBe(PRIMARY_MODEL);
+    expect(await triedAMinuteAfter(new Error("Model not found"))).toBe(FALLBACK_MODELS[0]);
   });
 
   it("doesn't cycle through every model for a bad request", async () => {

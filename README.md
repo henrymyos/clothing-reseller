@@ -31,7 +31,7 @@ npm test                     # unit tests (vitest)
    Condition`) — no AI. Fixed rules decide what counts: same garment family; same brand for
    real brands; shared design (or same blank maker) for blanks; kids only vs kids; UK £
    listings skipped; price outliers trimmed.
-4. **Her sales** (`src/lib/sales.ts`): the seller imports her own Depop sales export (CSV) once;
+4. **Her sales** (`src/lib/sales.ts`): the seller imports her own Depop sales export (CSV); a later export replaces the dates it covers and keeps the rest, undated sales included;
    it's parsed in the browser, only item/brand/category/size/price/date are kept (buyer details
    are dropped), stored in localStorage, and sent with each analysis. Her sold items like this one
    are matched with the same rules and are the strongest price signal.
@@ -43,7 +43,9 @@ npm test                     # unit tests (vitest)
    up by `enrichHeadline`, then every other fitting word-bank word past the 5 hashtags inserted after its style words by `insertKeywords`), `size …`, any flaws "(pictured)", optional measurements and 5 hashtags
    chosen from her word bank (`HASHTAG_BANK`; `pickHashtags` guarantees 5, no SKU in the text) — rebuilt live and copied in one tap. Brand, condition and material go in
    Depop's own fields, not the description. Shipping weight and fee/profit math use editable Depop US defaults
-   (processing 3.3% + $0.45 on item + shipping + tax, 12% boost fee — checked against real payouts).
+   (processing 3.3% + $0.45 on item + shipping + tax, 12% boost fee — checked against real payouts); rates she changes stay on the device
+   (`readFees`) and My shop's estimates use them too.
+   With a cost typed in, the profit card also gives the break-even price for judging offers.
    "Copy row" puts the new item on the clipboard in her inventory sheet's column order.
 
 ## My shop (`/shop`)
@@ -70,7 +72,7 @@ stock, and the data imports. `/inventory` redirects to `/shop`.
    then Gemini 3.8 Flash, called on Google's Gemini API with a free Google AI Studio key
    (`@ai-sdk/google`). Both are vision models on Google's free tier.
 2. **The Vercel AI Gateway** (uses the gateway's credit): Claude Haiku, then the gateway's
-   free-tier fallbacks Gemini 2.5 Flash Lite → GPT-5 nano → Gemini 3.1 Flash Lite.
+   free-tier fallbacks Gemini 2.5 Flash Lite → GPT-5 nano → Mistral 5 Nano.
 
 Without the Google key the app runs exactly as before (gateway only). With it, the gateway is
 the backup. Refused models are remembered for 15 minutes (a used-up Google daily quota counts

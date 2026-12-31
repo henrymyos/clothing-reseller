@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { HASHTAG_BANK, buildDescription, cleanHashtag, enrichHeadline, insertKeywords, overflowKeywords, pickHashtags, rankKeywords, profit, shippedWeightOz, formatWeight, formatInches, type ListingDraft } from "@/lib/depop";
+import { amount, HASHTAG_BANK, buildDescription, cleanHashtag, enrichHeadline, insertKeywords, overflowKeywords, pickHashtags, rankKeywords, profit, shippedWeightOz, formatWeight, formatInches, ounces, type ListingDraft } from "@/lib/depop";
 
 const draft = (over: Partial<ListingDraft> = {}): ListingDraft => ({
   headline: "Carhartt brown vintage 90s workwear Detroit jacket with blanket lining",
@@ -43,6 +43,8 @@ describe("buildDescription", () => {
 
   it("keeps non-numeric measurements as typed", () => {
     expect(formatInches("22")).toBe('22"');
+    // Tape-measure fractions, one of them the way a phone keyboard types it.
+    expect(["22 1/2", "22½", "3/4"].map(formatInches)).toEqual(['22 1/2"', '22½"', '3/4"']);
     expect(formatInches("56 cm")).toBe("56 cm");
   });
 });
@@ -86,6 +88,11 @@ describe("shipping weight", () => {
     expect(formatWeight(12)).toBe("12 oz");
     expect(formatWeight(23)).toBe("1 lb 7 oz");
   });
+  it("reads pounds in the weight box, not just the first number", () => {
+    expect(["1 lb 4 oz", "1lb4oz", "2 lbs", "1.5 lb", "1 lb. and .5 oz", "1 Pound, 4"].map(ounces)).toEqual([20, 20, 32, 24, 16.5, 20]);
+    expect(["20", "12 oz", ".5", "", "heavy"].map(ounces)).toEqual([20, 12, 0.5, 0, 0]);
+    for (const oz of [12, 16, 23, 47]) expect(ounces(formatWeight(oz))).toBe(oz);
+  });
 });
 
 describe("enrichHeadline", () => {
@@ -99,6 +106,28 @@ describe("enrichHeadline", () => {
     expect(insertKeywords("Vintage Black Diamond jacket", ["winter"], "Black Diamond")).toBe("Vintage Black Diamond winter jacket");
     expect(insertKeywords("Vintage Knit Works sweater", ["winter"], "Knit Works")).toBe("Vintage Knit Works winter sweater");
     expect(insertKeywords("Vintage US Polo Assn shirt", ["winter"], "US Polo Assn")).toBe("Vintage US Polo Assn winter shirt");
+  });
+  it("keeps the name of a team, school or band in one piece", () => {
+    const line = (h: string, color: string, brand = "Unbranded") => insertKeywords(enrichHeadline(h, ["indie", "skater"], color, brand), ["winter"], brand);
+    expect(line("Majestic gray Boston Red Sox crewneck sweatshirt", "Grey", "Majestic")).toBe("Majestic gray indie skater winter Boston Red Sox crewneck sweatshirt");
+    expect(line("Detroit Red Wings hockey sweatshirt", "White")).toBe("Detroit Red Wings hockey white indie skater winter sweatshirt");
+    expect(line("maroon Western Michigan University crewneck", "Burgundy")).toBe("maroon indie skater winter Western Michigan University crewneck");
+    // A colour in front of a name can be either ("Black Sabbath"), so the name stays whole and the colour isn't repeated.
+    expect(line("Gray Mickey Mouse sweatshirt", "Grey")).toBe("Gray Mickey Mouse indie skater winter sweatshirt");
+    expect(line("Black Sabbath tee", "Black")).toBe("Black Sabbath indie skater winter tee");
+    expect(line("Black Diamond jacket", "Black", "Black Diamond")).toBe("Black Diamond black indie skater winter jacket");
+    // Capitals alone don't make a name of the item's own words.
+    expect(line("Nike Gray Hoodie", "Grey", "Nike")).toBe("Nike Gray indie skater winter Hoodie");
+  });
+  it("puts style words after the item's colour, not a later one", () => {
+    expect(enrichHeadline("Nike gray crewneck with red logo", ["indie", "skater"], "Grey", "Nike")).toBe("Nike gray indie skater crewneck with red logo");
+    expect(enrichHeadline("Gap black and white striped tee", ["indie", "skater"], "Black", "Gap")).toBe("Gap black and white indie skater striped tee");
+    expect(enrichHeadline("Gap light wash jeans", ["indie", "skater"], "Blue", "Gap")).toBe("Gap light wash blue indie skater jeans");
+  });
+  it("doesn't tag a singer or a school as a style", () => {
+    expect(rankKeywords([], { text: "Sabrina Carpenter tour tee" })).toEqual([]);
+    expect(rankKeywords([], { text: "Western Michigan University crewneck" })).toEqual([]);
+    expect(rankKeywords([], { text: "Western pearl snap shirt, Carpenter jeans" })).toEqual(["western", "carpenter", "workwear"]);
   });
   it("adds style words after the colour, like her listings", () => {
     expect(enrichHeadline("Old Navy gray waffle knit thermal long sleeve casual shirt", ["Casual", "Indie", "thermal", "skate", "winter"]))
@@ -210,5 +239,11 @@ describe("SEO keywords (every fitting bank word lands in the description)", () =
     const keywords = rankKeywords(["thermal", "indie"]);
     const h = "Old Navy gray indie waffle knit thermal";
     expect(insertKeywords(h, overflowKeywords(keywords, pickHashtags(keywords), h), "Old Navy")).toBe(h);
+  });
+});
+
+describe("amount", () => {
+  it("reads a price or weight the way she types it", () => {
+    expect(["$5", "1,200", ".5", " 12 oz", "5.25", "", "free"].map(amount)).toEqual([5, 1200, 0.5, 12, 5.25, 0, 0]);
   });
 });

@@ -1,27 +1,29 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { analyzeInventory, importInventory, reportCsv, type ItemCalc, type Report } from "@/lib/inventory";
+import { analyzeInventory, importInventory, matchesSearch, OTHER, reportCsv, yearSalesCsv, type ItemCalc, type Report } from "@/lib/inventory";
 import { median } from "@/lib/comps";
-import { importSalesCsv, NO_BRAND, type Sale } from "@/lib/sales";
+import { importSalesCsv, mergeSales, NO_BRAND, type Sale } from "@/lib/sales";
 import { readSales, saveSales, type SalesStore } from "@/lib/salesStore";
 import { normSize, recommend, type Rec } from "@/lib/recommend";
 import { clearedMessage, rememberSaved, whatWasCleared } from "@/lib/savedFlag";
 import { DEFAULT_FEES } from "@/lib/depop";
-import { isIosBrowserTab, readInventory, readShopSettings, requestPersistentStorage, saveInventory, saveShopSettings, type InventoryStore, type ShopSettings } from "@/lib/inventoryStore";
+import { isIosBrowserTab, readFees, readInventory, readShopSettings, requestPersistentStorage, saveInventory, saveShopSettings, type InventoryStore, type ShopSettings } from "@/lib/inventoryStore";
 import { Card, Label, input } from "@/components/ui";
 
 const usd = (n: number | null | undefined, digits = 2) =>
   n == null ? "—" : `${n < 0 ? "−" : ""}$${Math.abs(n).toFixed(digits)}`;
 const pct = (n: number | null | undefined) => (n == null ? "—" : `${Math.round(n * 100)}%`);
 const monthName = (m: string) => new Date(`${m}-15T12:00:00`).toLocaleString("en-US", { month: "short", year: "numeric" });
-const shortDate = (d: string) => (d ? new Date(`${d}T12:00:00`).toLocaleDateString("en-US", { month: "short", day: "numeric" }) : "");
+// With the year once it isn't this one: last January's trip and this January's would read the same.
+const shortDate = (d: string) => (d ? new Date(`${d}T12:00:00`).toLocaleDateString("en-US", { month: "short", day: "numeric", year: d.startsWith(`${new Date().getFullYear()}-`) ? undefined : "numeric" }) : "");
 const inline = input.replace("w-full ", "w-auto ");
 const todayIso = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
 
 export default function Shop() {
   const [store, setStore] = useState<InventoryStore | null>(null);
   const [settings, setSettings] = useState<ShopSettings>({ assumeBoosted: true, staleDays: 30 });
+  const [fees, setFees] = useState(DEFAULT_FEES); // the rates on List an item
   const [sales, setSales] = useState<SalesStore | null>(null);
   const [loaded, setLoaded] = useState(false);
   const [iosTab, setIosTab] = useState(false);
@@ -30,30 +32,31 @@ export default function Shop() {
   useEffect(() => {
     const inv = readInventory(), orders = readSales();
     /* eslint-disable react-hooks/set-state-in-effect */
-    setStore(inv); setSales(orders); setSettings(readShopSettings()); setIosTab(isIosBrowserTab()); setLoaded(true);
+    setStore(inv); setSales(orders); setSettings(readShopSettings()); setFees(readFees()); setIosTab(isIosBrowserTab()); setLoaded(true);
     /* eslint-enable react-hooks/set-state-in-effect */
     // If the browser wiped data she'd loaded, say so; otherwise keep the record in sync.
-    const now = { inventory: !!inv, sales: !!orders };
-    void whatWasCleared(now).then((c) => { const msg = clearedMessage(c); if (msg) setCleared(msg); else rememberSaved(now); });
+    void whatWasCleared({ inventory: !!inv, sales: !!orders }).then((c) => { const msg = clearedMessage(c); if (msg) setCleared(msg); else rememberSaved(); });
   }, []);
 
   function save(v: InventoryStore | null) {
-    setStore(v); saveInventory(v); if (v) requestPersistentStorage();
-    rememberSaved({ inventory: !!v, sales: !!sales }); setCleared(null);
+    setStore(v); const kept = saveInventory(v); if (v) requestPersistentStorage();
+    rememberSaved(); setCleared(null);
+    return kept;
   }
   function saveOrders(v: SalesStore | null) {
-    setSales(v); saveSales(v); if (v) requestPersistentStorage();
-    rememberSaved({ inventory: !!store, sales: !!v }); setCleared(null);
+    setSales(v); const kept = saveSales(v); if (v) requestPersistentStorage();
+    rememberSaved(); setCleared(null);
+    return kept;
   }
   function updateSettings(v: ShopSettings) { setSettings(v); saveShopSettings(v); }
 
   const report = useMemo(
-    () => (store ? analyzeInventory(store.items, todayIso(), { fees: DEFAULT_FEES, ...settings }) : null),
-    [store, settings],
+    () => (store ? analyzeInventory(store.items, todayIso(), { fees, ...settings }) : null),
+    [store, settings, fees],
   );
   const recs = useMemo(
-    () => (report ? recommend(report, sales?.sales ?? [], todayIso(), { fees: DEFAULT_FEES, ...settings }) : []),
-    [report, sales, settings],
+    () => (report ? recommend(report, sales?.sales ?? [], todayIso(), { fees, ...settings }) : []),
+    [report, sales, settings, fees],
   );
 
   return (
@@ -105,11 +108,12 @@ export default function Shop() {
                 <ul className="mt-1 list-disc space-y-0.5 pl-5 text-ink-soft">{report.issues.map((x) => <li key={x}>{x}</li>)}</ul>
               </div>
             )}
-            <FeesCard r={report} />
+            {report.totals.sold > 0 && <FeesCard r={report} boostPct={fees.boostPct} />}
+            <Years r={report} />
             <Months r={report} />
             <Groups r={report} />
             <Hauls r={report} />
-            <BestWorst r={report} />
+            {report.totals.sold > 0 && <BestWorst r={report} />}
             </Section>
           </div>
         )}
@@ -144,11 +148,12 @@ export default function Shop() {
                 </label>
               </div>
               <p className="mt-2 text-xs text-muted">
-                Estimates use Depop US fees: {DEFAULT_FEES.processingPct}% + ${DEFAULT_FEES.processingFixed} payment processing on what the buyer pays, plus {DEFAULT_FEES.boostPct}% when a boosted listing sells. Sold items with a payout in your sheet use the real number.
+                Estimates use the fee rates on List an item: {fees.processingPct}% + ${fees.processingFixed} payment processing on what the buyer pays, plus {fees.boostPct}% when a boosted listing sells. Sold items with a payout in your sheet use the real number.
               </p>
-              <button type="button" onClick={() => downloadCsv(report)} className="mt-3 rounded-lg border border-line-strong px-3 py-2 text-xs font-semibold hover:bg-blush">
+              <button type="button" onClick={() => downloadCsv(`snaplist-profit-${todayIso()}.csv`, reportCsv(report))} className="mt-3 rounded-lg border border-line-strong px-3 py-2 text-xs font-semibold hover:bg-blush">
                 Download the full breakdown (CSV)
               </button>
+              <p className="mt-1.5 text-xs text-muted">Works as a backup too: load the file under “Your data” to get your items back, or to move them to another phone.</p>
             </Card>
           </div>
         )}
@@ -193,7 +198,10 @@ function Recs({ recs }: { recs: Rec[] }) {
 
 function DepopOrders({ sales }: { sales: Sale[] }) {
   const [limit, setLimit] = useState(15);
+  const [q, setQ] = useState("");
   const sorted = useMemo(() => [...sales].sort((a, b) => b.date.localeCompare(a.date)), [sales]);
+  const found = useMemo(() => sorted.filter((x) => matchesSearch({ sku: x.brand, name: x.title }, q)), [sorted, q]);
+  const foundPrices = found.map((x) => x.price).sort((a, b) => a - b);
   const prices = sales.map((x) => x.price).sort((a, b) => a - b);
   const mid = prices.length ? median(prices) : 0;
   const total = prices.reduce((a, b) => a + b, 0);
@@ -228,8 +236,14 @@ function DepopOrders({ sales }: { sales: Sale[] }) {
       </div>
       <Card>
         <Label>Recent orders</Label>
+        <input aria-label="Search orders by title or brand" value={q} onChange={(e) => setQ(e.target.value)} placeholder="What did it sell for? Try “nike hoodie”" className={`${input} mt-3`} />
+        <p role="status" className="text-sm text-ink-soft not-empty:mt-2">
+          {q.trim() && (found.length
+            ? `${found.length} sold · typical price ${usd(median(foundPrices), 0)}${found.length > 1 ? ` · from ${usd(foundPrices[0], 0)} to ${usd(foundPrices.at(-1), 0)}` : ""}`
+            : "Nothing matches.")}
+        </p>
         <ul className="mt-2 divide-y divide-line">
-          {sorted.slice(0, limit).map((x, i) => (
+          {found.slice(0, limit).map((x, i) => (
             <li key={i} className="flex items-center justify-between gap-3 py-1.5 text-sm">
               <div className="min-w-0">
                 <p className="truncate">{x.title}</p>
@@ -239,7 +253,7 @@ function DepopOrders({ sales }: { sales: Sale[] }) {
             </li>
           ))}
         </ul>
-        {sorted.length > limit && <button onClick={() => setLimit((n) => n + 50)} className="mt-2 w-full rounded-lg border border-line py-2 text-sm font-medium text-ink-soft hover:bg-blush">Show more ({sorted.length - limit} left)</button>}
+        {found.length > limit && <button onClick={() => setLimit((n) => n + 50)} className="mt-2 w-full rounded-lg border border-line py-2 text-sm font-medium text-ink-soft hover:bg-blush">Show more ({found.length - limit} left)</button>}
       </Card>
     </>
   );
@@ -247,6 +261,7 @@ function DepopOrders({ sales }: { sales: Sale[] }) {
 
 // What an import or Remove just did; `undo` is the data it replaced or removed.
 type Msg<T> = { text: string; bad?: boolean; undo?: T | null };
+const NOT_KEPT = " But this browser couldn't save it (storage full or private browsing), so it's only here until you close SnapList.";
 function ImportMsg<T>({ msg, onUndo }: { msg: Msg<T> | null; onUndo: (v: T) => void }) {
   if (!msg) return null;
   const { undo } = msg;
@@ -259,14 +274,15 @@ function ImportMsg<T>({ msg, onUndo }: { msg: Msg<T> | null; onUndo: (v: T) => v
 }
 
 // Her Depop sales export (sizes, brands, full titles). Also prices new listings.
-function OrdersImport({ store, onChange }: { store: SalesStore | null; onChange: (v: SalesStore | null) => void }) {
+function OrdersImport({ store, onChange }: { store: SalesStore | null; onChange: (v: SalesStore | null) => boolean }) {
   const ref = useRef<HTMLInputElement>(null);
   const [msg, setMsg] = useState<Msg<SalesStore> | null>(null);
   async function onFile(f: File) {
     const r = importSalesCsv(await f.text());
     if ("error" in r) { setMsg({ text: r.error, bad: true }); return; }
-    onChange({ sales: r.sales, fileName: f.name, importedAt: Date.now() });
-    setMsg({ text: `Loaded ${r.sales.length} orders${r.skipped ? ` (${r.skipped} rows without a price skipped)` : ""}.`, undo: store });
+    const merged = mergeSales(store?.sales ?? [], r.sales);
+    const kept = onChange({ sales: merged.sales, fileName: f.name, importedAt: Date.now() });
+    setMsg({ text: `Loaded ${r.sales.length} orders${r.skipped ? ` (${r.skipped} rows without a price skipped)` : ""}.${merged.kept ? ` Kept ${merged.kept} loaded before that this file doesn't cover.` : ""}${kept ? "" : NOT_KEPT}`, bad: !kept, undo: store });
   }
   return (
     <div className="rounded-2xl border border-line bg-surface p-4 card-shadow">
@@ -280,24 +296,24 @@ function OrdersImport({ store, onChange }: { store: SalesStore | null; onChange:
           <button type="button" onClick={() => ref.current?.click()} className="min-h-11 rounded-lg border border-line-strong px-3 py-1.5 text-xs font-semibold hover:bg-blush">{store ? "Update" : "Import"}</button>
         </div>
       </div>
-      <ImportMsg msg={msg} onUndo={(v) => { onChange(v); setMsg({ text: "Put back." }); }} />
+      <ImportMsg msg={msg} onUndo={(v) => { const kept = onChange(v); setMsg({ text: `Put back.${kept ? "" : NOT_KEPT}`, bad: !kept }); }} />
       <input ref={ref} type="file" accept=".csv,text/csv" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) void onFile(f); e.target.value = ""; }} />
     </div>
   );
 }
 
-function downloadCsv(r: Report) {
-  const url = URL.createObjectURL(new Blob([reportCsv(r)], { type: "text/csv" }));
+function downloadCsv(name: string, text: string) {
+  const url = URL.createObjectURL(new Blob([text], { type: "text/csv" }));
   const a = document.createElement("a");
   a.href = url;
-  a.download = `snaplist-profit-${todayIso()}.csv`;
+  a.download = name;
   a.click();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
 // ---------- import ----------
 
-function ImportCard({ store, onChange }: { store: InventoryStore | null; onChange: (v: InventoryStore | null) => void }) {
+function ImportCard({ store, onChange }: { store: InventoryStore | null; onChange: (v: InventoryStore | null) => boolean }) {
   const [open, setOpen] = useState(false);
   const [paste, setPaste] = useState("");
   const [link, setLink] = useState("");
@@ -308,10 +324,10 @@ function ImportCard({ store, onChange }: { store: InventoryStore | null; onChang
   function take(text: string, source: string, sheetUrl?: string) {
     const r = importInventory(text);
     if ("error" in r) { setMsg({ text: r.error, bad: true }); return; }
-    onChange({ items: r.items, source, sheetUrl, importedAt: Date.now() });
+    const kept = onChange({ items: r.items, source, sheetUrl, importedAt: Date.now() });
     const n = r.noCost.length;
     const left = n ? ` ${n} left out because ${n === 1 ? "it has" : "they have"} no cost: ${r.noCost.slice(0, 5).join(", ")}${n > 5 ? "…" : ""}. Put 0 in your sheet if ${n === 1 ? "it was" : "they were"} free.` : "";
-    setMsg({ text: `Loaded ${r.items.length} items${r.skipped ? ` (${r.skipped} empty rows skipped)` : ""}.${left}`, undo: store });
+    setMsg({ text: `Loaded ${r.items.length} items${r.skipped ? ` (${r.skipped} empty rows skipped)` : ""}.${left}${kept ? "" : NOT_KEPT}`, bad: !kept, undo: store });
     setOpen(false); setPaste("");
   }
   async function fromLink(url: string) {
@@ -370,7 +386,7 @@ function ImportCard({ store, onChange }: { store: InventoryStore | null; onChang
           </p>
         </div>
       )}
-      <ImportMsg msg={msg} onUndo={(v) => { onChange(v); setMsg({ text: "Put back." }); }} />
+      <ImportMsg msg={msg} onUndo={(v) => { const kept = onChange(v); setMsg({ text: `Put back.${kept ? "" : NOT_KEPT}`, bad: !kept }); }} />
       <input ref={fileRef} type="file" accept=".csv,.tsv,text/csv,text/tab-separated-values" className="hidden"
         onChange={async (e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) take(await f.text(), f.name); }} />
     </div>
@@ -405,15 +421,17 @@ function Summary({ r }: { r: Report }) {
   );
 }
 
-function FeesCard({ r }: { r: Report }) {
+function FeesCard({ r, boostPct }: { r: Report; boostPct: number }) {
   const t = r.totals;
   return (
     <Card>
       <Label>Fees</Label>
       <p className="mt-2 text-sm text-ink-soft">
         Depop kept <b className="text-ink">{usd(t.fees)}</b> of {usd(t.grossSales)} in sales ({pct(t.grossSales ? t.fees / t.grossSales : 0)}).
-        {t.boostedShare != null && t.boostFees != null && (
-          <> About <b className="text-ink">{pct(t.boostedShare)}</b> of your sales were boosted, which cost roughly <b className="text-ink">{usd(t.boostFees)}</b> ({DEFAULT_FEES.boostPct}% each) — your biggest fee. Worth testing: list a few items without boosting and see whether they sell as fast.</>
+        {/* Whether boosting is worth it is advice from her own numbers: it's under "What to do next". */}
+        {t.boostedShare === 0 && " None of those sales look boosted."}
+        {!!t.boostedShare && t.boostFees != null && (
+          <> About <b className="text-ink">{pct(t.boostedShare)}</b> of your sales were boosted, which cost roughly <b className="text-ink">{usd(t.boostFees)}</b> ({boostPct}% each){t.boostTopFee && " — your biggest fee"}.</>
         )}
       </p>
     </Card>
@@ -448,14 +466,18 @@ function StaleCard({ r, staleDays }: { r: Report; staleDays: number }) {
 }
 
 // A table on wider screens; on a phone each row becomes a small block so no column is hidden.
-function Table({ head, rows }: { head: string[]; rows: (string | number)[][] }) {
+// Months and trips keep coming, so only the first few show until she asks for the rest.
+const FIRST_ROWS = 6;
+function Table({ head, rows: allRows }: { head: string[]; rows: (string | number)[][] }) {
+  const [all, setAll] = useState(false);
+  const rows = all ? allRows : allRows.slice(0, FIRST_ROWS);
   return (
     <>
     <ul className="mt-3 divide-y divide-line sm:hidden">
       {rows.map((row, i) => (
         <li key={i} className="py-2 text-sm">
           <p className="font-medium">{row[0]}</p>
-          <dl className="mt-1 grid grid-cols-3 gap-x-3 gap-y-1 text-xs">
+          <dl className={`mt-1 grid gap-x-3 gap-y-1 text-xs ${row.length === 5 ? "grid-cols-4" : "grid-cols-3"}`}>
             {row.slice(1).map((c, j) => (
               <div key={j} className="min-w-0"><dt className="truncate text-muted">{head[j + 1]}</dt><dd className="font-semibold tabular-nums">{c}</dd></div>
             ))}
@@ -471,7 +493,27 @@ function Table({ head, rows }: { head: string[]; rows: (string | number)[][] }) 
         </tbody>
       </table>
     </div>
+    {allRows.length > FIRST_ROWS && <button type="button" aria-expanded={all} onClick={() => setAll((a) => !a)} className="mt-2 min-h-11 w-full rounded-lg border border-line py-2 text-sm font-medium text-ink-soft hover:bg-blush">{all ? "Show fewer" : `See all ${allRows.length}`}</button>}
     </>
+  );
+}
+
+function Years({ r }: { r: Report }) {
+  if (!r.years.length) return null;
+  return (
+    <Card>
+      <Label>By year</Label>
+      <p className="mt-1 text-xs text-muted">An item counts in the year it sold, with what you paid for it whenever you bought it.{r.years.some((y) => !y.year) && " Sales with no selling date are under “No date”: add their dates to put them in the right year."}</p>
+      <Table head={["Year", "Sold", "Sales", "Depop fees", "Paid for them", "Profit"]}
+        rows={r.years.map((y) => [y.year || "No date", y.sold, usd(y.sales), usd(y.fees), usd(y.cost), usd(y.profit)])} />
+      <div className="mt-3 flex flex-wrap gap-2">
+        {r.years.filter((y) => y.year).map(({ year }) => (
+          <button key={year} type="button" onClick={() => downloadCsv(`snaplist-sales-${year}.csv`, yearSalesCsv(r, year))} className="min-h-11 rounded-lg border border-line-strong px-3 py-2 text-xs font-semibold hover:bg-blush">
+            Save {year} sales (CSV)
+          </button>
+        ))}
+      </div>
+    </Card>
   );
 }
 
@@ -479,15 +521,16 @@ function Months({ r }: { r: Report }) {
   return (
     <Card>
       <Label>By month</Label>
-      <Table head={["Month", "Sold", "Sales", "Profit", "Spent on stock"]}
-        rows={r.months.map((m) => [monthName(m.month), m.sold, usd(m.sales, 0), usd(m.profit, 0), usd(m.spent, 0)])} />
+      <p className="mt-1 text-xs text-muted">Spent is what you paid for stock that month, sold or not.</p>
+      <Table head={["Month", "Sold", "Sales", "Profit", "Spent"]}
+        rows={[...r.months].reverse().map((m) => [monthName(m.month), m.sold, usd(m.sales, 0), usd(m.profit, 0), usd(m.spent, 0)])} />
     </Card>
   );
 }
 
 function Groups({ r }: { r: Report }) {
-  const best = [...r.groups].filter((g) => g.sold >= 3).sort((a, b) => (b.avgProfit ?? 0) - (a.avgProfit ?? 0))[0];
-  const fastest = [...r.groups].filter((g) => g.sold >= 3 && g.medianDays != null).sort((a, b) => a.medianDays! - b.medianDays!)[0];
+  const best = r.groups.filter((g) => g.key !== OTHER && g.sold >= 3).sort((a, b) => (b.avgProfit ?? 0) - (a.avgProfit ?? 0))[0];
+  const fastest = r.groups.filter((g) => g.key !== OTHER && g.sold >= 3 && g.medianDays != null).sort((a, b) => a.medianDays! - b.medianDays!)[0];
   return (
     <Card>
       <Label>What sells</Label>
@@ -520,7 +563,7 @@ function ItemLine({ i, right }: { i: ItemCalc; right: React.ReactNode }) {
       <div className="min-w-0">
         <p className="truncate">{i.name}</p>
         <p className="text-xs text-muted">
-          {[i.sku, `paid ${usd(i.cost)}`, i.sold ? `sold ${usd(i.soldPrice)}${i.daysToSell != null ? ` in ${i.daysToSell}d` : ""}` : i.listPrice != null ? `listed ${usd(i.listPrice)}${i.ageDays != null ? ` · ${i.ageDays}d ago` : ""}` : "not listed"]
+          {[i.sku, `paid ${usd(i.cost)}`, i.sold ? `sold ${usd(i.soldPrice)}${i.daysToSell != null ? ` in ${i.daysToSell}d` : ""}` : i.listPrice != null ? `listed ${usd(i.listPrice)}${i.ageDays != null ? ` · ${i.ageDays}d ago` : ""}` : "not listed", i.breakEven != null && `break-even ${usd(i.breakEven)}`]
             .filter(Boolean).join(" · ")}
         </p>
       </div>
@@ -551,8 +594,7 @@ function AllItems({ items }: { items: ItemCalc[] }) {
   const [q, setQ] = useState("");
   const [limit, setLimit] = useState(25);
   const list = useMemo(() => {
-    const t = q.trim().toLowerCase();
-    const xs = items.filter((i) => (filter === "all" || (filter === "sold") === i.sold) && (!t || `${i.sku} ${i.name}`.toLowerCase().includes(t)));
+    const xs = items.filter((i) => (filter === "all" || (filter === "sold") === i.sold) && matchesSearch(i, q));
     const key: Record<Sort, (i: ItemCalc) => number> = {
       recent: (i) => -Date.parse(i.soldDate || i.listed || i.purchased || "1970-01-01"),
       profit: (i) => -(i.profit ?? i.projected ?? -1e9),
