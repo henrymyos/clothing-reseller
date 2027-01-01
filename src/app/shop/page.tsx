@@ -77,7 +77,7 @@ export default function Shop() {
           )}
           {oldDays && (
             <p className="mt-2 text-sm text-ink-soft">
-              These numbers are from the sheet you loaded {oldDays} days ago. <a href="#data" className="inline-flex min-h-11 items-center font-semibold text-cherry hover:underline">Load it again</a>
+              Your sheet here is {oldDays} days old. <a href="#data" className="inline-flex min-h-11 items-center font-semibold text-cherry hover:underline">Load it again</a>
             </p>
           )}
         </header>
