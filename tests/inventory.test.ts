@@ -29,6 +29,8 @@ describe("the fees card", () => {
     expect(totals(16.3, 16.3)).toMatchObject({ boostedShare: 1, boostTopFee: true });
     expect(totals(16.3, 18.7, 18.7, 18.7)).toMatchObject({ boostedShare: 0.25, boostTopFee: false });
     expect(totals(18.7)).toMatchObject({ boostedShare: 0, boostFees: 0, boostTopFee: false });
+    // An unboosted $20 sale pays $18.71, so these paid 8%, 12% and 12% plus a label.
+    expect([17.11, 16.31, 11.31].map((paid) => totals(paid).boostFees)).toEqual([1.6, 2.4, 2.4]);
   });
 });
 
