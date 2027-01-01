@@ -439,7 +439,7 @@ function FeesCard({ r, boostPct }: { r: Report; boostPct: number }) {
         {/* Whether boosting is worth it is advice from her own numbers: it's under "What to do next". */}
         {t.boostedShare === 0 && " None of those sales look boosted."}
         {!!t.boostedShare && t.boostFees != null && (
-          <> About <b className="text-ink">{pct(t.boostedShare)}</b> of your sales were boosted, which cost roughly <b className="text-ink">{usd(t.boostFees)}</b> ({boostPct}% each){t.boostTopFee && " — your biggest fee"}.</>
+          <> About <b className="text-ink">{pct(t.boostedShare)}</b> of your sales were boosted, which cost roughly <b className="text-ink">{usd(t.boostFees)}</b> (up to {boostPct}% each){t.boostTopFee && " — your biggest fee"}.</>
         )}
       </p>
     </Card>

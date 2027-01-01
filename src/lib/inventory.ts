@@ -339,7 +339,9 @@ export function analyzeInventory(raw: InvItem[], today: string, s: Settings = DE
     });
 
   const fees = r2(grossSales - payout);
-  const boostFees = withRev.length ? sum(boostedSold.map((i) => (i.soldPrice! * s.fees.boostPct) / 100)) : null;
+  // What her payout is short of an unboosted one, as Depop's rate was lower before (8%). Never more
+  // than today's rate: the rest would be something else, like a label she paid for.
+  const boostFees = withRev.length ? sum(boostedSold.map((i) => Math.min(payoutAt(i.soldPrice!, false, s.fees) - i.revenue!, (i.soldPrice! * s.fees.boostPct) / 100))) : null;
 
   const issues: string[] = [];
   const skus = new Map<string, number>();
