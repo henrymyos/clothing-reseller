@@ -18,6 +18,7 @@ const usd = (n: number) => `$${n % 1 ? n.toFixed(2) : n}`;
 const round = (n: number) => Math.round(n);
 const pct = (n: number) => `${Math.round(n * 100)}%`;
 
+// today: the last day `r` covers, for the selling pace.
 export function recommend(r: Report, sales: Sale[] = [], today: string, s: Settings = DEFAULT_SETTINGS): Rec[] {
   const out: Rec[] = [];
   const sold = r.sold;
@@ -127,7 +128,7 @@ export function recommend(r: Report, sales: Sale[] = [], today: string, s: Setti
     out.push({
       kind: "stock",
       title: weeks < 2 ? "Time to restock" : `About ${Math.round(weeks)} weeks of stock left`,
-      detail: `You've sold ~${Math.round(perWeek)} a week over the last two weeks and have ${listed} listed. ${weeks < 2 ? "Plan a buying trip this week." : `Plan your next big trip in ~${Math.max(1, Math.round(weeks - 1))} week${Math.round(weeks - 1) === 1 ? "" : "s"}, or buy only top sellers until then.`}`,
+      detail: `You've sold ~${Math.round(perWeek)} a week over the last two weeks in your sheet and have ${listed} listed. ${weeks < 2 ? "Plan a buying trip this week." : `Plan your next big trip in ~${Math.max(1, Math.round(weeks - 1))} week${Math.round(weeks - 1) === 1 ? "" : "s"}, or buy only top sellers until then.`}`,
     });
   }
 

@@ -18,7 +18,7 @@ const monthName = (m: string) => new Date(`${m}-15T12:00:00`).toLocaleString("en
 // With the year once it isn't this one: last January's trip and this January's would read the same.
 const shortDate = (d: string) => (d ? new Date(`${d}T12:00:00`).toLocaleDateString("en-US", { month: "short", day: "numeric", year: d.startsWith(`${new Date().getFullYear()}-`) ? undefined : "numeric" }) : "");
 const inline = input.replace("w-full ", "w-auto ");
-const todayIso = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
+const todayIso = (at = Date.now()) => { const d = new Date(at); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
 
 export default function Shop() {
   const [store, setStore] = useState<InventoryStore | null>(null);
@@ -56,8 +56,9 @@ export default function Shop() {
     [store, settings, fees],
   );
   const recs = useMemo(
-    () => (report ? recommend(report, sales?.sales ?? [], todayIso(), { fees, ...settings }) : []),
-    [report, sales, settings, fees],
+    // As of the day the sheet was loaded: it can't know what sold since, so her pace would look slower.
+    () => (report ? recommend(report, sales?.sales ?? [], todayIso(store?.importedAt || undefined), { fees, ...settings }) : []),
+    [report, sales, settings, fees, store],
   );
 
   const oldDays = store && oldSheetDays(store.importedAt, openedAt);
