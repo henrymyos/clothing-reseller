@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { DEFAULT_FEES } from "@/lib/depop";
-import { INVENTORY_KEY, readFees, readInventory, saveFees, saveInventory, readShopSettings, saveShopSettings } from "@/lib/inventoryStore";
+import { INVENTORY_KEY, oldSheetDays, readFees, readInventory, saveFees, saveInventory, readShopSettings, saveShopSettings } from "@/lib/inventoryStore";
 import { SALES_KEY, readSales, saveSales } from "@/lib/salesStore";
 import { rememberSaved } from "@/lib/savedFlag";
 import { DEFAULT_SETTINGS } from "@/lib/inventory";
@@ -32,6 +32,13 @@ describe("fee rates", () => {
 });
 
 describe("inventory store", () => {
+  it("calls a sheet old after a week, and never one without a date", () => {
+    const now = Date.parse("2027-01-08T12:00:00Z"), daysAgo = (n: number) => now - n * 86_400_000;
+    expect(oldSheetDays(daysAgo(7), now)).toBe(7);
+    expect(oldSheetDays(daysAgo(6.9), now)).toBeNull();
+    expect(oldSheetDays(0, now)).toBeNull();
+    expect(oldSheetDays(now + 1000, now)).toBeNull(); // loaded just now, on a page opened before
+  });
   it("round-trips a save and clears on null", () => {
     saveInventory({ items: [{ name: "Gap hoodie", cost: 4 } as never], source: "sheet", sheetUrl: "https://x.test", importedAt: 5 });
     const v = readInventory()!;

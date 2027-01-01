@@ -8,7 +8,7 @@ import { readSales, saveSales, type SalesStore } from "@/lib/salesStore";
 import { normSize, recommend, type Rec } from "@/lib/recommend";
 import { clearedMessage, rememberSaved, whatWasCleared } from "@/lib/savedFlag";
 import { DEFAULT_FEES } from "@/lib/depop";
-import { isIosBrowserTab, readFees, readInventory, readShopSettings, requestPersistentStorage, saveInventory, saveShopSettings, type InventoryStore, type ShopSettings } from "@/lib/inventoryStore";
+import { isIosBrowserTab, oldSheetDays, readFees, readInventory, readShopSettings, requestPersistentStorage, saveInventory, saveShopSettings, type InventoryStore, type ShopSettings } from "@/lib/inventoryStore";
 import { Card, Label, input } from "@/components/ui";
 
 const usd = (n: number | null | undefined, digits = 2) =>
@@ -27,12 +27,13 @@ export default function Shop() {
   const [sales, setSales] = useState<SalesStore | null>(null);
   const [loaded, setLoaded] = useState(false);
   const [iosTab, setIosTab] = useState(false);
+  const [openedAt, setOpenedAt] = useState(0);
   const [cleared, setCleared] = useState<string | null>(null);
 
   useEffect(() => {
     const inv = readInventory(), orders = readSales();
     /* eslint-disable react-hooks/set-state-in-effect */
-    setStore(inv); setSales(orders); setSettings(readShopSettings()); setFees(readFees()); setIosTab(isIosBrowserTab()); setLoaded(true);
+    setStore(inv); setSales(orders); setSettings(readShopSettings()); setFees(readFees()); setIosTab(isIosBrowserTab()); setOpenedAt(Date.now()); setLoaded(true);
     /* eslint-enable react-hooks/set-state-in-effect */
     // If the browser wiped data she'd loaded, say so; otherwise keep the record in sync.
     void whatWasCleared({ inventory: !!inv, sales: !!orders }).then((c) => { const msg = clearedMessage(c); if (msg) setCleared(msg); else rememberSaved(); });
@@ -59,6 +60,8 @@ export default function Shop() {
     [report, sales, settings, fees],
   );
 
+  const oldDays = store && oldSheetDays(store.importedAt, openedAt);
+
   return (
     <main className="min-h-screen bg-cream text-ink">
       <div className="mx-auto max-w-3xl px-4 py-6">
@@ -71,6 +74,11 @@ export default function Shop() {
                 .filter((x): x is string[] => !!x)
                 .map(([id, label]) => <a key={id} href={`#${id}`} className="rounded-full border border-line-strong bg-surface px-2.5 py-1 font-medium text-ink-soft hover:border-cherry/50 pointer-coarse:py-2.5 hover:text-cherry">{label}</a>)}
             </div>
+          )}
+          {oldDays && (
+            <p className="mt-2 text-sm text-ink-soft">
+              These numbers are from the sheet you loaded {oldDays} days ago. <a href="#data" className="inline-flex min-h-11 items-center font-semibold text-cherry hover:underline">Load it again</a>
+            </p>
           )}
         </header>
 
