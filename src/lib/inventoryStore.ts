@@ -23,6 +23,12 @@ export function saveInventory(v: InventoryStore | null): boolean {
   try { if (v) localStorage.setItem(INVENTORY_KEY, JSON.stringify(v)); else localStorage.removeItem(INVENTORY_KEY); return true; } catch { return false; } // storage full or blocked
 }
 
+// Advice from a week-old sheet can name items that have sold since. Null while it's fresh.
+export function oldSheetDays(importedAt: number, now: number): number | null {
+  const days = Math.floor((now - importedAt) / 86_400_000);
+  return importedAt > 0 && days >= 7 ? days : null;
+}
+
 // The SKU of the last row she copied for her sheet, so the next item gets the one after it.
 export function readCopiedSku(): string {
   try { return localStorage.getItem(COPIED_SKU_KEY) ?? ""; } catch { return ""; }
