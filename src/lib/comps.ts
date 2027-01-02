@@ -80,21 +80,24 @@ const FAMILIES: [string, RegExp][] = [
   // Only the fabric right in front: "sweatshirt with santa hat" is a sweatshirt.
   ["hat", /\b(knit(ted)?|fleece)( [\w-]+)? (hats?|beanies?)\b/],
   ["scarf", /\b(knit(ted)?|fleece)( [\w-]+)? (scarf|scarves)\b/],
-  ["hoodie", /\b(hoodies?|hoody|sweatshirts?|crew ?necks?|pullover hood)/],
+  ["hoodie", /\b(hoodies?|hoody|sweatshirts?|crew ?necks?(?!.*\b(t-?shirts?|tees?|sweaters?)\b)|pullover hood)/],
   // Waffle-knit thermals and henleys are long-sleeve tees on Depop, not knitwear.
   ["tee", /\b(thermals?|henleys?|waffle)\b/],
   ["knit", /\b(jumpers?|sweaters?|cardigans?|knit)/],
   ["tee", /\b(t-?shirts?|tees?)\b/],
   ["shirt", /\b(shirts?|blouses?|button[- ]?(up|down))\b/],
-  ["jacket", /\b(jackets?|coats?|gilets?|windbreakers?|parkas?|puffers?|blazers?|bombers?|fleeces?|anoraks?|shackets?)\b/],
+  ["jacket", /\b(jackets?|(over|pea|rain|trench)?coats?|gilets?|windbreakers?|parkas?|puffers?|blazers?|bombers?|fleeces?|anoraks?|shackets?)\b/],
   ["jeans", /\b(jeans|denim pants)\b/],
   ["shorts", /\b(shorts|jorts|sweatshorts)\b/], // before trousers: "cargo shorts size 32"
-  ["trousers", /\b(trousers|pants|sweatpants|joggers?|tracksuits?|chinos|cargos?|dungarees|overalls|leggings)\b/],
-  ["dress", /\b(dress|dresses|gown)\b/],
-  ["skirt", /\b(skirts?|skorts?)\b/],
+  ["trousers", /\b(trousers|pants|sweatpants|joggers?|tracksuits?|chinos|cargos?|dungarees|overalls|leggings|jeggings|slacks|khakis|capris|corduroys)\b/],
+  ["dress", /\b((sun|mini|midi|maxi)?dress(es)?|gown)\b/],
+  ["skirt", /\b((mini|midi|maxi)?skirts?|skorts?)\b/],
   ["jumpsuit", /\b(jumpsuits?|rompers?|playsuits?)\b/],
-  ["top", /\b(tops?|tank|vests?|camis?|crop|bodysuits?|polos?|jerseys?|corsets?)\b/],
+  ["top", /\b(tops?|tank(tops?)?|vests?|cami(sole)?s?|tunics?|crop|bodysuits?|polos?|jerseys?|corsets?)\b/],
   ["shoes", /\b(trainers|sneakers|boots|shoes|heels|sandals|loafers|cleats|clogs)\b/],
+  // A cut or a fabric that is also the garment when nothing else is named ("plaid flannel").
+  ["knit", /\bturtlenecks?\b/],
+  ["shirt", /\bflannels?\b/],
 ];
 // Only when no garment above is named.
 const ACCESSORIES: typeof FAMILIES = [
@@ -106,7 +109,7 @@ const ACCESSORIES: typeof FAMILIES = [
 // The last garment named wins over the fabric or cut in front of it: "fleece joggers
 // size M" aren't a jacket. Not when another garment follows ("dress shirt"), nor for the
 // second half of a pair ("Jeans & pants", "hoodie and joggers set").
-const LAST_GARMENT = /.*\b(?<!(?:&|\+|\band|\bwith) )(shorts|dress(?:es)?|gown|skirts?|(?<!denim )pants|sweatpants|joggers?|leggings|jumpsuits?|rompers?)\b(.*)/;
+const LAST_GARMENT = /.*\b(?<!(?:&|\+|\band|\bwith) )(shorts|(?:sun|mini|midi|maxi)?dress(?:es)?|gown|(?:mini|midi|maxi)?skirts?|(?<!denim )pants|sweatpants|joggers?|leggings|jumpsuits?|rompers?)\b(.*)/;
 export function garmentFamily(s: string): string {
   let t = s.toLowerCase();
   const [, garment, rest] = t.match(LAST_GARMENT) ?? [];
