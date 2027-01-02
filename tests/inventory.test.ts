@@ -293,6 +293,12 @@ describe("helpers", () => {
     expect(itemGroup("Old Navy knit shorts")).toBe("Shorts");
     expect(itemGroup("Hanes black crewneck tee")).toBe("Shirts & tees");
     expect(itemGroup("Columbia fleece jacket")).toBe("Sweaters & fleece");
+    // Names that once all landed in Other, where no advice is given.
+    for (const [name, group] of [
+      ["J.Crew navy wool peacoat", "Jackets & coats"], ["Floral sundress", "Dresses & skirts"], ["Denim miniskirt", "Dresses & skirts"],
+      ["Gap black turtleneck", "Sweaters & fleece"], ["Nike half-zip", "Sweaters & fleece"], ["Columbia pullover", "Sweaters & fleece"],
+      ["J.Crew crewneck sweater", "Sweaters & fleece"], ["Dockers khakis", "Jeans & pants"], ["White button up", "Shirts & tees"], ["Lace camisole", "Shirts & tees"],
+    ]) expect(itemGroup(name), name).toBe(group);
   });
   it("continues her SKU numbering and builds a pasteable row", () => {
     expect(nextSku([{ sku: "0188" }, { sku: "0189" }, { sku: "" }] as InvItem[])).toBe("0190");

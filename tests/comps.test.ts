@@ -30,6 +30,11 @@ describe("garment families", () => {
     expect(garmentFamily("Hoodie")).toBe(garmentFamily("Crewneck Sweatshirt"));
     expect(garmentFamily("Zip up hoodie")).toBe("hoodie");
     expect(garmentFamily("T-shirt")).toBe("tee");
+    expect(garmentFamily("Crewneck t-shirt")).toBe("tee"); // once priced against sweatshirts
+    expect(garmentFamily("Crewneck sweater")).toBe("knit");
+    expect(garmentFamily("Flannel lined jacket")).toBe("jacket");
+    expect(garmentFamily("Plaid flannel")).toBe("shirt");
+    expect(garmentFamily("Peacoat")).toBe("jacket");
     expect(garmentFamily("Denim jacket")).toBe("jacket");
     expect(garmentFamily("Puffer gilet")).toBe("jacket");
     expect(garmentFamily("Midi dress")).toBe("dress");
