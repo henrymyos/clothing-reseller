@@ -85,7 +85,7 @@ const FAMILIES: [string, RegExp][] = [
   ["tee", /\b(thermals?|henleys?|waffle)\b/],
   ["knit", /\b(jumpers?|sweaters?|cardigans?|knit)/],
   ["tee", /\b(t-?shirts?|tees?)\b/],
-  ["shirt", /\b(shirts?|blouses?|button[- ]?(up|down))\b/],
+  ["shirt", /\b(shirts?|blouses?|button[- ]?(up|down)s?)\b/],
   ["jacket", /\b(jackets?|(over|pea|rain|trench)?coats?|gilets?|windbreakers?|parkas?|puffers?|blazers?|bombers?|fleeces?|anoraks?|shackets?)\b/],
   ["jeans", /\b(jeans|denim pants)\b/],
   ["shorts", /\b(shorts|jorts|sweatshorts)\b/], // before trousers: "cargo shorts size 32"

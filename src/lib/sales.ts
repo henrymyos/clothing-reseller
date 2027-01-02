@@ -40,7 +40,7 @@ export function parseCsv(text: string): string[][] {
 }
 
 export function parsePrice(v: string): number | null {
-  const m = (v || "").replace(/,/g, "").match(/-?(\d+(\.\d+)?|\.\d+)/); // ".50" is 50 cents, not $50
+  const m = (v || "").replace(/,/g, "").match(/-?(\d+(\.\d+)?|(?<![a-z])\.\d+)/i); // ".50" is 50 cents, not $50; "approx.20" is $20
   if (!m) return null;
   const n = Number(m[0]);
   return Number.isFinite(n) && n > 0 ? Math.round(n * 100) / 100 : null;
