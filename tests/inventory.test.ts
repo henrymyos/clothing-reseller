@@ -297,7 +297,7 @@ describe("helpers", () => {
     for (const [name, group] of [
       ["J.Crew navy wool peacoat", "Jackets & coats"], ["Floral sundress", "Dresses & skirts"], ["Denim miniskirt", "Dresses & skirts"],
       ["Gap black turtleneck", "Sweaters & fleece"], ["Nike half-zip", "Sweaters & fleece"], ["Columbia pullover", "Sweaters & fleece"],
-      ["J.Crew crewneck sweater", "Sweaters & fleece"], ["Dockers khakis", "Jeans & pants"], ["White button up", "Shirts & tees"], ["Lace camisole", "Shirts & tees"],
+      ["J.Crew crewneck sweater", "Sweaters & fleece"], ["Dockers khakis", "Jeans & pants"], ["White button up", "Shirts & tees"], ["Lot of 2 button-ups", "Shirts & tees"], ["Ralph Lauren button downs", "Shirts & tees"], ["Lace camisole", "Shirts & tees"],
     ]) expect(itemGroup(name), name).toBe(group);
   });
   it("continues her SKU numbering and builds a pasteable row", () => {

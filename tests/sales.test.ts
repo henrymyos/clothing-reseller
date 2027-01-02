@@ -22,6 +22,9 @@ describe("CSV parsing", () => {
     expect(parsePrice("$16.00")).toBe(16);
     expect(parsePrice("US$1,250.5")).toBe(1250.5);
     expect(parsePrice("$.50")).toBe(0.5); // once read as $50
+    expect(parsePrice("-.50")).toBeNull();
+    expect(parsePrice("approx.20")).toBe(20); // the dot ends the word, it isn't 20 cents
+    expect(parsePrice("Rs.500")).toBe(500);
     expect(parsePrice("")).toBeNull();
     expect(parsePrice("$0.00")).toBeNull();
   });
